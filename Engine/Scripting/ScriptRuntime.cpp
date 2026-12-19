@@ -1,0 +1,312 @@
+#include "Engine/Scripting/ScriptRuntime.h"
+
+extern "C" {
+#include "lua.h"
+#include "lauxlib.h"
+#include "lualib.h"
+}
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace Engine {
+namespace {
+
+constexpr int LuaInstructionLimit = 200000;
+
+struct InstructionBudget {
+    int remaining = LuaInstructionLimit;
+};
+
+int UpvalueIndex(int index) {
+    return LUA_REGISTRYINDEX - index;
+}
+
+void PushRuntimeFunction(lua_State* state, ScriptRuntime* runtime, lua_CFunction function) {
+    lua_pushlightuserdata(state, runtime);
+    lua_pushcclosure(state, function, 1);
+}
+
+void PushVector3(lua_State* state, Vector3 value) {
+    lua_pushnumber(state, value.x);
+    lua_pushnumber(state, value.y);
+    lua_pushnumber(state, value.z);
+}
+
+bool ReadFiniteNumber(lua_State* state, int index, float& value) {
+    if (!lua_isnumber(state, index)) return false;
+    const lua_Number number = lua_tonumber(state, index);
+    if (!std::isfinite(number)) return false;
+    value = static_cast<float>(number);
+    return std::isfinite(value);
+}
+
+void RemoveGlobal(lua_State* state, const char* name) {
+    lua_pushnil(state);
+    lua_setglobal(state, name);
+}
+
+}
+
+ScriptRuntime::ScriptRuntime(Scene& scene, InputQuery keyDown, InputQuery keyPressed)
+    : m_scene(scene), m_keyDown(std::move(keyDown)), m_keyPressed(std::move(keyPressed)) {}
+
+ScriptRuntime::~ScriptRuntime() {
+    Stop();
+}
+
+bool ScriptRuntime::Start(std::string& error) {
+    Stop();
+    error.clear();
+
+    for (const GameObject& object : m_scene.GetObjects()) {
+        if (!object.hasScript || !object.script.enabled) continue;
+
+        Instance instance;
+        instance.objectId = object.id;
+        instance.state = luaL_newstate();
+        if (instance.state == nullptr) {
+            error = "Could not create a Lua state.";
+            Stop();
+            return false;
+        }
+
+        RegisterApi(instance.state);
+        luaL_requiref(instance.state, LUA_TABLIBNAME, luaopen_table, 1);
+        lua_pop(instance.state, 1);
+        luaL_requiref(instance.state, LUA_STRLIBNAME, luaopen_string, 1);
+        lua_pop(instance.state, 1);
+        luaL_requiref(instance.state, LUA_MATHLIBNAME, luaopen_math, 1);
+        lua_pop(instance.state, 1);
+        luaL_requiref(instance.state, LUA_UTF8LIBNAME, luaopen_utf8, 1);
+        lua_pop(instance.state, 1);
+        RemoveGlobal(instance.state, "dofile");
+        RemoveGlobal(instance.state, "loadfile");
+        RemoveGlobal(instance.state, "require");
+        RemoveGlobal(instance.state, "collectgarbage");
+
+        m_instances.push_back(instance);
+        Instance& stored = m_instances.back();
+        m_currentObjectId = object.id;
+        if (luaL_loadbuffer(stored.state, object.script.source.data(),
+                object.script.source.size(), object.name.c_str()) != LUA_OK) {
+            const char* message = lua_tostring(stored.state, -1);
+            error = message == nullptr ? "Unknown Lua compile error." : message;
+            Stop();
+            return false;
+        }
+        InstructionBudget budget;
+        *static_cast<InstructionBudget**>(lua_getextraspace(stored.state)) = &budget;
+        lua_sethook(stored.state, InstructionLimit, LUA_MASKCOUNT, 1000);
+        const int loadResult = lua_pcall(stored.state, 0, 0, 0);
+        lua_sethook(stored.state, nullptr, 0, 0);
+        *static_cast<InstructionBudget**>(lua_getextraspace(stored.state)) = nullptr;
+        if (loadResult != LUA_OK) {
+            const char* message = lua_tostring(stored.state, -1);
+            error = message == nullptr ? "Unknown Lua script error." : message;
+            Stop();
+            return false;
+        }
+        if (!CallLifecycle(stored, "start", 0.0f, true, error)) {
+            Stop();
+            return false;
+        }
+    }
+
+    m_currentObjectId = 0;
+    return true;
+}
+
+bool ScriptRuntime::Update(float deltaTime, std::string& error) {
+    error.clear();
+    if (!std::isfinite(deltaTime) || deltaTime < 0.0f) {
+        error = "Script update received an invalid delta time.";
+        return false;
+    }
+
+    for (Instance& instance : m_instances) {
+        if (!CallLifecycle(instance, "update", deltaTime, true, error)) return false;
+    }
+    m_currentObjectId = 0;
+    return true;
+}
+
+void ScriptRuntime::Stop() {
+    m_currentObjectId = 0;
+    for (Instance& instance : m_instances) {
+        if (instance.state != nullptr) lua_close(instance.state);
+    }
+    m_instances.clear();
+}
+
+ScriptRuntime* ScriptRuntime::FromLua(lua_State* state) {
+    return static_cast<ScriptRuntime*>(lua_touserdata(state, UpvalueIndex(1)));
+}
+
+GameObject* ScriptRuntime::CurrentObject(lua_State* state) {
+    ScriptRuntime* runtime = FromLua(state);
+    return runtime == nullptr ? nullptr :
+        runtime->m_scene.FindObject(runtime->m_currentObjectId);
+}
+
+int ScriptRuntime::GetPosition(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    PushVector3(state, object->transform.position);
+    return 3;
+}
+
+int ScriptRuntime::SetPosition(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    Vector3 value;
+    if (!ReadFiniteNumber(state, 1, value.x) ||
+        !ReadFiniteNumber(state, 2, value.y) ||
+        !ReadFiniteNumber(state, 3, value.z)) {
+        return luaL_error(state, "game.set_position expects three finite numbers");
+    }
+    object->transform.position = value;
+    return 0;
+}
+
+int ScriptRuntime::Translate(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    Vector3 delta;
+    if (!ReadFiniteNumber(state, 1, delta.x) ||
+        !ReadFiniteNumber(state, 2, delta.y) ||
+        !ReadFiniteNumber(state, 3, delta.z)) {
+        return luaL_error(state, "game.translate expects three finite numbers");
+    }
+    object->transform.position.x += delta.x;
+    object->transform.position.y += delta.y;
+    object->transform.position.z += delta.z;
+    return 0;
+}
+
+int ScriptRuntime::GetRotation(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    PushVector3(state, object->transform.rotation);
+    return 3;
+}
+
+int ScriptRuntime::SetRotation(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    Vector3 value;
+    if (!ReadFiniteNumber(state, 1, value.x) ||
+        !ReadFiniteNumber(state, 2, value.y) ||
+        !ReadFiniteNumber(state, 3, value.z)) {
+        return luaL_error(state, "game.set_rotation expects three finite numbers");
+    }
+    object->transform.rotation = value;
+    return 0;
+}
+
+int ScriptRuntime::GetScale(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    PushVector3(state, object->transform.scale);
+    return 3;
+}
+
+int ScriptRuntime::SetScale(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    Vector3 value;
+    if (!ReadFiniteNumber(state, 1, value.x) ||
+        !ReadFiniteNumber(state, 2, value.y) ||
+        !ReadFiniteNumber(state, 3, value.z)) {
+        return luaL_error(state, "game.set_scale expects three finite numbers");
+    }
+    object->transform.scale = value;
+    return 0;
+}
+
+int ScriptRuntime::IsKeyDown(lua_State* state) {
+    ScriptRuntime* runtime = FromLua(state);
+    if (runtime == nullptr || !lua_isstring(state, 1)) return luaL_error(state, "input.is_down expects a key name");
+    const char* key = lua_tostring(state, 1);
+    lua_pushboolean(state, runtime->m_keyDown && runtime->m_keyDown(key));
+    return 1;
+}
+
+int ScriptRuntime::WasKeyPressed(lua_State* state) {
+    ScriptRuntime* runtime = FromLua(state);
+    if (runtime == nullptr || !lua_isstring(state, 1)) return luaL_error(state, "input.was_pressed expects a key name");
+    const char* key = lua_tostring(state, 1);
+    lua_pushboolean(state, runtime->m_keyPressed && runtime->m_keyPressed(key));
+    return 1;
+}
+
+void ScriptRuntime::InstructionLimit(lua_State* state, lua_Debug*) {
+    auto* budget = *static_cast<InstructionBudget**>(lua_getextraspace(state));
+    if (budget == nullptr) return;
+    budget->remaining -= 1000;
+    if (budget->remaining <= 0) luaL_error(state, "script exceeded the instruction limit");
+}
+
+void ScriptRuntime::RegisterApi(lua_State* state) {
+    luaL_requiref(state, LUA_GNAME, luaopen_base, 1);
+    lua_pop(state, 1);
+
+    lua_newtable(state);
+    PushRuntimeFunction(state, this, GetPosition);
+    lua_setfield(state, -2, "get_position");
+    PushRuntimeFunction(state, this, SetPosition);
+    lua_setfield(state, -2, "set_position");
+    PushRuntimeFunction(state, this, Translate);
+    lua_setfield(state, -2, "translate");
+    PushRuntimeFunction(state, this, GetRotation);
+    lua_setfield(state, -2, "get_rotation");
+    PushRuntimeFunction(state, this, SetRotation);
+    lua_setfield(state, -2, "set_rotation");
+    PushRuntimeFunction(state, this, GetScale);
+    lua_setfield(state, -2, "get_scale");
+    PushRuntimeFunction(state, this, SetScale);
+    lua_setfield(state, -2, "set_scale");
+    lua_setglobal(state, "game");
+
+    lua_newtable(state);
+    PushRuntimeFunction(state, this, IsKeyDown);
+    lua_setfield(state, -2, "is_down");
+    PushRuntimeFunction(state, this, WasKeyPressed);
+    lua_setfield(state, -2, "was_pressed");
+    lua_setglobal(state, "input");
+}
+
+bool ScriptRuntime::CallLifecycle(Instance& instance, const char* functionName,
+    float deltaTime, bool optional, std::string& error) {
+    lua_State* state = instance.state;
+    m_currentObjectId = instance.objectId;
+    lua_getglobal(state, functionName);
+    if (lua_isnil(state, -1) && optional) {
+        lua_pop(state, 1);
+        return true;
+    }
+    if (!lua_isfunction(state, -1)) {
+        lua_pop(state, 1);
+        error = std::string("Script lifecycle member '") + functionName + "' must be a function.";
+        return false;
+    }
+
+    InstructionBudget budget;
+    *static_cast<InstructionBudget**>(lua_getextraspace(state)) = &budget;
+    lua_sethook(state, InstructionLimit, LUA_MASKCOUNT, 1000);
+    const int argumentCount = std::string(functionName) == "update" ? 1 : 0;
+    if (argumentCount != 0) lua_pushnumber(state, deltaTime);
+    const int result = lua_pcall(state, argumentCount, 0, 0);
+    lua_sethook(state, nullptr, 0, 0);
+    *static_cast<InstructionBudget**>(lua_getextraspace(state)) = nullptr;
+    if (result != LUA_OK) {
+        const char* message = lua_tostring(state, -1);
+        error = message == nullptr ? "Unknown Lua script error." : message;
+        lua_pop(state, 1);
+        return false;
+    }
+    return true;
+}
+
+}

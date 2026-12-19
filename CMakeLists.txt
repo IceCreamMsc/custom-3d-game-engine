@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GameEngine VERSION 0.1.0 LANGUAGES CXX)
+project(GameEngine VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,10 +11,29 @@ FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git
 FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG master)
 FetchContent_Declare(rlimgui GIT_REPOSITORY https://github.com/raylib-extras/rlImGui.git GIT_TAG main)
 FetchContent_Declare(nlohmann_json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG v3.11.3)
+FetchContent_Declare(lua
+    URL https://www.lua.org/ftp/lua-5.4.8.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
 
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(raylib imgui rlimgui nlohmann_json)
+if(POLICY CMP0169)
+    cmake_policy(SET CMP0169 OLD)
+endif()
+FetchContent_GetProperties(lua)
+if(NOT lua_POPULATED)
+    FetchContent_Populate(lua)
+endif()
+
+file(GLOB LUA_SOURCES CONFIGURE_DEPENDS "${lua_SOURCE_DIR}/src/*.c")
+list(FILTER LUA_SOURCES EXCLUDE REGEX "/(lua|luac)\\.c$")
+add_library(lua STATIC ${LUA_SOURCES})
+target_include_directories(lua PUBLIC "${lua_SOURCE_DIR}/src")
+if(WIN32)
+    target_compile_definitions(lua PRIVATE LUA_USE_WINDOWS)
+endif()
 
 add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/imgui.cpp
@@ -50,13 +69,32 @@ target_include_directories(GameEngine PRIVATE
     ${raylib_SOURCE_DIR}/src
     ${rlimgui_SOURCE_DIR}
     ${imgui_SOURCE_DIR}
+    ${lua_SOURCE_DIR}/src
 )
-target_link_libraries(GameEngine PRIVATE raylib rlimgui nlohmann_json::nlohmann_json)
+target_link_libraries(GameEngine PRIVATE raylib rlimgui nlohmann_json::nlohmann_json lua)
 
 if(MSVC)
     target_compile_options(GameEngine PRIVATE /W4 /permissive-)
 else()
     target_compile_options(GameEngine PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(SceneSerializerTests
+        Tests/SceneSerializerTests.cpp
+        Engine/Scene/Scene.cpp
+        Engine/Serialization/SceneSerializer.cpp
+        Engine/Scripting/ScriptRuntime.cpp
+    )
+    target_include_directories(SceneSerializerTests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${raylib_SOURCE_DIR}/src
+        ${nlohmann_json_SOURCE_DIR}/include
+        ${lua_SOURCE_DIR}/src
+    )
+    target_link_libraries(SceneSerializerTests PRIVATE lua)
+    add_test(NAME SceneSerializerTests COMMAND SceneSerializerTests)
 endif()
 
 set_target_properties(GameEngine PROPERTIES

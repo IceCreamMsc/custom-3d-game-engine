@@ -1,0 +1,28 @@
+{
+  "name": "Untitled",
+  "objects": [
+    {
+      "id": 1,
+      "name": "Empty Object",
+      "transform": {
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "type": "Empty"
+    }
+  ],
+  "version": 1
+}

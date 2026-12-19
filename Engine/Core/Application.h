@@ -1,5 +1,10 @@
 #pragma once
 
+#include "Engine/Scene/Scene.h"
+
+#include <cstdint>
+#include <string>
+
 namespace Engine {
 
 class Application {
@@ -14,6 +19,10 @@ public:
 
 private:
     void DrawFrame();
+
+    Scene m_scene;
+    std::uint64_t m_selectedObjectId = 0;
+    std::string m_sceneFilePath;
 };
 
 }
