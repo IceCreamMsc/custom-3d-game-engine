@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Configure Engine",
+      "type": "shell",
+      "command": "C:\\msys64\\mingw64\\bin\\cmake.exe",
+      "args": ["-S", "${workspaceFolder}", "-B", "${workspaceFolder}\\build", "-G", "Ninja", "-DCMAKE_MAKE_PROGRAM=C:/msys64/mingw64/bin/ninja.exe", "-DCMAKE_CXX_COMPILER=C:/msys64/mingw64/bin/g++.exe", "-DCMAKE_BUILD_TYPE=Release"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Build Engine",
+      "type": "shell",
+      "command": "C:\\msys64\\mingw64\\bin\\cmake.exe",
+      "args": ["--build", "${workspaceFolder}\\build", "--config", "Release", "--parallel", "4"],
+      "dependsOn": "Configure Engine",
+      "group": {"kind": "build", "isDefault": true},
+      "problemMatcher": ["$gcc"]
+    },
+    {
+      "label": "Run Engine",
+      "type": "shell",
+      "command": "${workspaceFolder}\\Builds\\GameEngine.exe",
+      "dependsOn": "Build Engine",
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+Builds/
+build/
+.vs/
+CMakeFiles/
+CMakeCache.txt
+*.vcxproj*
+*.sln
+imgui.ini
+*.exe
+*.obj
+*.o
+*.lib
+*.a
+*.pdb
