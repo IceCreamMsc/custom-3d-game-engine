@@ -32,7 +32,7 @@ look up or modify an unrelated object by name or ID.
 | `input.is_down(key)` | key name | boolean |
 | `input.was_pressed(key)` | key name | boolean |
 | `input.was_released(key)` | key name | boolean |
-Supported key names:
+
 
 ```text
 W A S D SPACE SHIFT CTRL UP DOWN LEFT RIGHT ENTER ESCAPE

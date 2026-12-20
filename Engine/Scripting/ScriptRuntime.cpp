@@ -15,6 +15,15 @@ extern "C" {
 namespace Engine {
 namespace {
 
+    // in the anonymous namespace in the .cpp
+int PushVector3Table(lua_State* state, const Vector3& v) {
+    lua_createtable(state, 0, 3);
+    lua_pushnumber(state, v.x); lua_setfield(state, -2, "x");
+    lua_pushnumber(state, v.y); lua_setfield(state, -2, "y");
+    lua_pushnumber(state, v.z); lua_setfield(state, -2, "z");
+    return 1;   // one value left on the stack
+}
+
 constexpr int LuaInstructionLimit = 200000;
 
 struct InstructionBudget {
@@ -307,6 +316,16 @@ int ScriptRuntime::WasKeyReleased(lua_State* state) {
     const char* key = lua_tostring(state, 1);
     lua_pushboolean(state, runtime->m_keyReleased && runtime->m_keyReleased(key));
     return 1;
+}
+
+int ScriptRuntime::NewVector3(lua_State* state) {
+    Vector3 v;
+    if (!ReadFiniteNumber(state, 1, v.x) ||
+        !ReadFiniteNumber(state, 2, v.y) ||
+        !ReadFiniteNumber(state, 3, v.z)) {
+        return luaL_error(state, "vec3 expects three finite numbers");
+    }
+    return PushVector3Table(state, v);
 }
 
 int ScriptRuntime::Print(lua_State* state) {
