@@ -1,41 +1,47 @@
-# Lua Debugging
+# Debugging Lua scripts
 
-The Lua editor is a tab in the engine's center workspace. It is not a separate
-Windows process. Changes are saved directly to the selected `.lua` file.
+## In-editor tools
 
-The in-engine tab provides:
+The Lua Script tab provides:
 
-- Ctrl+Space or **Complete** for context-aware completions.
-- Prefix filtering after typing `game.`, `input.`, or `math.`.
-- Lua API reference context.
-- **Check** for parser diagnostics.
-- Save, Save As, and Reload.
+- Save and Save As
+- Reload for file-backed scripts
+- Syntax Check
+- Smart completions
+- API reference context
+- Dirty-tab indicators
 
-## Syntax check
+Use `Ctrl+S` to save the active script.
 
-Use **Check** in the Lua editor toolbar. Valid syntax reports `Syntax is valid.`
-Invalid syntax reports the Lua parser error and marks a source line when available.
-
-## Print
-
-The Lua `print(...)` global forwards values to the Console and Output Log.
-Arguments are separated by tabs.
+## Syntax diagnostics
 
 ```lua
-print("position", x, y, z)
+function update(dt)
+    local = 1
+end
 ```
 
-## Reload
-
-For a file-backed document, **Reload** replaces the editor text with disk content.
-Embedded scene scripts cannot be reloaded from disk.
+This is invalid Lua and produces an error from `luaL_loadbuffer`.
 
 ## Runtime logs
 
-Lua print output is prefixed with `[Lua]`. Start/update failures update the status
-and editor log.
+`print(...)` is routed to the editor Console and Output Log. Arguments are
+separated with tabs.
+
+```lua
+local x, y, z = game.get_position()
+print("position", x, y, z)
+```
 
 ## Instruction limit
 
-If a script uses more than 200,000 instructions during callback execution, it
-returns `script exceeded the instruction limit`.
+Every lifecycle call has a 200,000-instruction budget. Infinite loops fail with:
+
+```text
+script exceeded the instruction limit
+```
+
+## Reload behavior
+
+Reload replaces editor text from disk for file-backed documents. Embedded scene
+scripts cannot reload from disk. Stop and Play recreate Lua states.

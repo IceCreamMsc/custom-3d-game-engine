@@ -1,24 +1,29 @@
-# Testing
+# Test and build
 
-CTest defines three standalone tests:
+## CMake targets
+
+CTest defines:
 
 - `SceneSerializerTests`
 - `EditorPreferencesTests`
 - `LuaScriptWorkspaceTests`
 
-## Run
+## Run tests
 
 ```powershell
 $env:PATH='C:\msys64\mingw64\bin;'+$env:PATH
 & 'C:\msys64\mingw64\bin\ctest.exe' --test-dir build --output-on-failure
 ```
 
-## Test coverage
+## Scene test coverage
 
-The scene tests cover round-trip data, legacy loading, Lua runtime behavior,
-external script loading, syntax validation, and instruction limits.
+The scene tests cover JSON round trips, legacy scenes, Lua runtime, external
+scripts, syntax validation, and instruction limits.
 
-The preference test covers preferences round-trip and invalid JSON.
+## Development checklist
 
-The workspace test covers file creation, dirty state, save/reload/save-as,
-completion candidates, and duplicate tab prevention.
+- Build successfully.
+- Run all CTest targets.
+- Verify failed loads preserve existing scenes.
+- Verify finite-value validation.
+- Verify every Lua binding with positive and invalid arguments.

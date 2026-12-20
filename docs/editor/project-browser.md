@@ -1,27 +1,23 @@
-# Project Browser
+# Project browser
 
-The bottom Content Browser uses the current working directory as the project root.
-It can display a list or grid and provides back, forward, and parent navigation.
+The bottom Content Browser uses the process working directory as the project
+root. It provides list/grid display and folder navigation.
 
-## Actions
+## Supported actions
 
-- Search file and folder names.
-- Navigate folders.
-- Create folders.
-- Create Lua scripts.
-- Import a regular file by copying it into the current folder.
-- Open `.scene.json` files.
-- Open `.lua` files in the Script Editor.
-- Copy project-relative paths.
+- Back, forward, and parent navigation
+- Folder search
+- Folder creation
+- Lua script creation
+- `.scene.json` opening
+- `.lua` opening
+- Copy project-relative path
+- Copy one regular file into the current folder
 
-## Script Explorer
+The Import action copies an existing file; it is not an asset importer or
+asset-database system.
 
-When the Lua editor is open, its left pane lists `.lua` files recursively under
-`Scripts/`.
+## Lua Script tab
 
-Right-click a script for:
-
-- Open Script
-- Rename
-
-Right-click blank Script Explorer space for **Add New Lua Script**.
+When a script opens, the center workspace switches to `Lua Script`. Saving,
+reload, syntax check, completion, and undo/redo are performed by this tab.

@@ -1,28 +1,20 @@
-# Your First Scene
+# Your first scene
 
-## Create a scene
+## Create an object
 
-1. Choose **File > New Scene**.
-2. The application creates a scene named `Untitled`.
-3. Use **Create > Cube** to add a Cube.
-4. Select the Cube in the World Outliner or viewport.
+1. Open **Create** in the menu bar.
+2. Select **Cube**.
+3. Click the Cube in the World Outliner or Scene View.
+4. Edit Position, Rotation, and Scale in the Inspector.
 
-## Edit the Cube
-
-In the Inspector:
-
-- Set **Position**, **Rotation**, and **Scale**.
-- Add a Light, Camera, Rigid Body, or Collider component.
-- Edit the component-specific values.
+Cube creation enables a Mesh Renderer component automatically.
 
 ## Attach Lua
 
-1. Right-click the Cube.
-2. Choose **Add Lua Script**.
-3. The center workspace switches to the **Lua Script** tab.
-4. Enter or keep the generated lifecycle template.
+Right-click the object and choose **Add Lua Script**.
 
-Example:
+The center workspace switches to the Lua Script tab and opens or creates a script
+document.
 
 ```lua
 function start()
@@ -38,10 +30,12 @@ end
 
 ## Save
 
-Press `Ctrl+S` or use **File > Save Scene**. The default path is
-`Assets/Scenes/Untitled.scene.json`.
+Use **File > Save Scene** or `Ctrl+S`. The default path is:
 
-## Run
+```text
+Assets/Scenes/Untitled.scene.json
+```
 
-Press **Play** in the toolbar. Stop restores the scene to the state captured
-before Play began.
+## Play
+
+Press **Play**. Stop restores the scene snapshot captured when Play began.

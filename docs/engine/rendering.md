@@ -1,35 +1,40 @@
-# Rendering
+# Rendering and cameras
 
-## Technologies
+## Rendering stack
 
-Rendering uses:
+- Raylib creates the window and 3D render texture.
+- Raylib draws primitives and editor guides.
+- rlImGui bridges Raylib and Dear ImGui.
+- Dear ImGui draws editor panels and controls.
 
-- Raylib for windowing, drawing, cameras, primitives, and render textures.
-- OpenGL mode through Raylib.
-- rlImGui for ImGui integration.
-- Dear ImGui for editor panels.
+## Viewport pipeline
 
-## Viewport rendering
+```mermaid
+flowchart TD
+    A[Begin Raylib frame] --> B[Begin rlImGui]
+    B --> C[Draw editor panels]
+    C --> D[Render 3D texture]
+    D --> E[Draw grid, objects, gizmos]
+    E --> F[Display texture in ImGui]
+    F --> G[End rlImGui]
+    G --> H[Present Raylib frame]
+```
 
-The application creates a 1280 x 720 initial render texture and resizes it to
-the viewport child size.
+## Primitive rendering
 
-Each frame it:
+| Object type | Rendering |
+|---|---|
+| Empty | Axis and wire sphere |
+| Cube | Raylib cube |
+| Sphere | Raylib sphere |
+| Plane | Raylib plane |
 
-1. Clears the texture.
-2. Begins a Raylib 3D mode.
-3. Draws the grid.
-4. Draws each scene object.
-5. Draws selected transform gizmos.
-6. Ends 3D mode and texture mode.
-7. Displays the texture through rlImGui.
+Wireframe mode is an editor toggle. Mesh tint, shadow flags, lights, and cameras
+are not currently incorporated into a material/shadow pipeline.
 
-## Object drawing
+## Editor camera
 
-- Cube: solid or wireframe cube.
-- Sphere: solid or wireframe sphere.
-- Plane: Raylib plane.
-- Empty: wire axes and a small wire sphere.
+The initial camera is perspective, positioned at `(8, 6, 8)`, aimed at `(0, 0, 0)`,
+with a 45-degree FOV.
 
-Mesh tint and shadow flags are stored but do not change the current rendering
-pipeline. Scene cameras do not replace the editor camera.
+`CameraComponent` settings are data, not the active viewport camera.

@@ -12,3 +12,6 @@ imgui.ini
 *.lib
 *.a
 *.pdb
+node_modules/
+docs/.vitepress/cache/
+docs/.vitepress/dist/

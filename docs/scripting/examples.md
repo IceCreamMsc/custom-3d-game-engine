@@ -1,50 +1,45 @@
-# Lua Examples
+# Lua examples
 
-## Move forward
+## Move with the keyboard
 
 ```lua
 function update(dt)
     if input.is_down("W") then
         game.translate(0, 0, -5 * dt)
     end
+    if input.is_down("S") then
+        game.translate(0, 0, 5 * dt)
+    end
 end
 ```
 
-## Rotate once
+## Jump or rotate once
 
 ```lua
 function update(dt)
     if input.was_pressed("SPACE") then
-        local x, y, z = game.get_rotation()
-        game.set_rotation(x, y + 15, z)
+        local x, y, z = game.get_position()
+        game.set_position(x, y + 2, z)
     end
 end
 ```
 
-## Initialize and move
+## Initialize position
 
 ```lua
 function start()
     game.set_position(0, 1, 0)
+    game.set_scale(1, 1, 1)
     print("Mover started")
-end
-
-function update(dt)
-    if input.is_down("D") then
-        game.translate(4 * dt, 0, 0)
-    end
 end
 ```
 
-## Read state
+## Snap to a height
 
 ```lua
 function update(dt)
     local x, y, z = game.get_position()
-    local rx, ry, rz = game.get_rotation()
-    local sx, sy, sz = game.get_scale()
-
-    if y < -10 then
+    if y < 0 then
         game.set_position(x, 0, z)
     end
 end

@@ -1,28 +1,19 @@
-# Scene Serialization
+# Scene serialization
 
-Scene files use JSON and are implemented by `SceneSerializer`.
+`SceneSerializer::Save` writes current scene JSON. `SceneSerializer::Load`
+parses into a temporary `Scene` and only replaces the destination after validation.
 
-## Versions
-
-| Version | Status |
-|---:|---|
-| 1 | Loadable legacy format |
-| 2 | Loadable, documented by README |
-| 3 | Current save format |
-
-The save implementation always writes version `3`.
-
-## Top level
+## Document format
 
 ```json
 {
   "version": 3,
-  "name": "Scene name",
+  "name": "Untitled",
   "objects": []
 }
 ```
 
-## Object
+## Object format
 
 ```json
 {
@@ -30,15 +21,37 @@ The save implementation always writes version `3`.
   "name": "Cube",
   "type": "Cube",
   "transform": {
-    "position": [0.0, 0.0, 0.0],
-    "rotation": [0.0, 0.0, 0.0],
-    "scale": [1.0, 1.0, 1.0]
+    "position": [0, 0, 0],
+    "rotation": [0, 0, 0],
+    "scale": [1, 1, 1]
   },
   "components": {}
 }
 ```
 
-## Failure behavior
+## Load versions
 
-Loading parses into a temporary `Scene`. If validation fails, the caller's
-existing scene is not replaced.
+Save writes version `3`. Load accepts versions `1`, `2`, and `3`.
+
+```mermaid
+flowchart TD
+    A[Read JSON] --> B[Validate document]
+    B --> C[Create temporary Scene]
+    C --> D[Validate and add objects]
+    D --> E{Valid?}
+    E -->|Yes| F[Replace destination Scene]
+    E -->|No| G[Return error and preserve scene]
+```
+
+## Script component
+
+```json
+"script": {
+  "enabled": true,
+  "sourcePath": "Scripts/player.lua",
+  "source": "function update(dt) end"
+}
+```
+
+File-backed scripts are loaded from `sourcePath` at Play start. The embedded
+source remains in the JSON for compatibility.

@@ -2,26 +2,25 @@
 
 ## Does the engine support physics?
 
-Not yet. Rigid Body and Collider components store values and draw visual guides.
+No active physics solver or collision callbacks are implemented.
 
-## Does the engine render through a scene camera?
+## Can scene cameras replace the viewport camera?
 
-No. The scene camera component is stored and configured but the viewport uses
-the editor camera.
+No. Scene Camera components are serialized data; the viewport uses the editor
+camera.
 
-## Can Lua create other objects?
+## Can Lua access other objects?
 
-No. The Lua API can manipulate only the object attached to the script instance.
+No. Lua APIs operate on the script's attached object.
 
-## Can Lua read components?
+## Can Lua access components?
 
-No. It cannot read or modify components in the current binding.
+No component object or property API is currently registered.
 
-## Is undo/redo implemented?
+## Can Lua access the filesystem or modules?
 
-No. Menu entries are disabled.
+No. File, OS, package/module-loading, and debug libraries are restricted.
 
-## Can scripts access the filesystem?
+## Are undo/redo implemented?
 
-No. `dofile`, `loadfile`, `require`, package, I/O, OS, and debug libraries are not
-exposed through runtime setup.
+No. Their menu entries are disabled placeholders.

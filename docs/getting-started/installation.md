@@ -1,42 +1,40 @@
 # Installation
 
-The engine is developed and tested on Windows with MSYS2 MinGW64. CMake fetches
-Raylib, Dear ImGui, rlImGui, ImGuiColorTextEdit, nlohmann/json, and Lua.
+The repository's documented and tested build environment is Windows with MSYS2
+MinGW64.
 
-## Install MSYS2
+## Install tools
 
-1. Install MSYS2.
-2. Open the MSYS2 MinGW64 shell.
-3. Install the build toolchain:
+Install MSYS2, then open the MinGW64 shell and install:
 
 ```sh
-pacman -S --needed mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja
+pacman -S --needed mingw-w64-x86_64-toolchain \
+  mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja
 ```
 
-The repository configuration also expects these executables under:
+The repository assumes the following executables are available:
 
 ```text
 C:\msys64\mingw64\bin
 C:\msys64\usr\bin
 ```
 
-## Clone the repository
+## Clone
 
 ```powershell
 git clone https://github.com/IceCreamMsc/custom-3d-game-engine.git
 Set-Location custom-3d-game-engine
 ```
 
-Internet access is required on a first configure or if CMake dependencies are not cached.
+## Verify assets
 
-## Required project structure
+Start the process from the repository root. The application looks for:
 
-Run the executable from the repository root. It loads:
+```text
+Assets/Fonts/JetBrainsMono-Regular.ttf
+Assets/Scenes/Untitled.scene.json
+Scripts/
+```
 
-- `Assets/Fonts/JetBrainsMono-Regular.ttf`
-- `Assets/Scenes/Untitled.scene.json`
-- `Scripts/` for Lua assets
-
-## Next step
-
-Continue with [Requirements](requirements.md), then [Building](building.md).
+If a font is missing, the UI falls back to a Windows Consolas font or an ImGui
+default where available.

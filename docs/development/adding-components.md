@@ -1,8 +1,10 @@
-# Adding a Component
+# Adding components
+
+Components require source changes. There is no runtime registry.
 
 ## 1. Declare data
 
-Add a struct to `Engine/Scene/Scene.h`.
+In `Engine/Scene/Scene.h`:
 
 ```cpp
 struct HealthComponent {
@@ -11,33 +13,46 @@ struct HealthComponent {
 };
 ```
 
-## 2. Add the GameObject field
+## 2. Add to `GameObject`
 
 ```cpp
 bool hasHealth = false;
 HealthComponent health;
 ```
 
-## 3. Add creation UI
+## 3. Add Inspector creation and fields
 
-In the Inspector `Add Component` popup:
+In the `Add Component` popup:
 
 ```cpp
-if (!selectedObject->hasHealth && ImGui::MenuItem("Health")) {
+if (!selectedObject->hasHealth &&
+    ImGui::MenuItem("Health")) {
     selectedObject->hasHealth = true;
     sceneDirty = true;
 }
 ```
 
-## 4. Draw Inspector properties
+In the component section:
 
-Use DragFloat and Checkbox controls, then set `sceneDirty`.
+```cpp
+if (ImGui::DragFloat(
+        "Health",
+        &selectedObject->health.health,
+        1.0f, 0.0f, 100000.0f, "%.1f")) {
+    sceneDirty = true;
+}
+```
 
-## 5. Add serialization
+## 4. Add serialization
 
-Add save/load keys and finite-range validation.
+In `SceneSerializer::Save`, emit the component only when `hasHealth` is true.
+In `ReadComponents`, require an object, validate types/ranges, and set
+`hasHealth = true`.
 
-## 6. Add runtime behavior
+## 5. Update copy paths
 
-Runtime behavior has no generic callback; update C++ systems or ScriptRuntime
-explicitly.
+Copy the flag and value whenever a GameObject is duplicated or copied.
+
+## 6. Add tests
+
+Test round-trip save/load and invalid component values.
