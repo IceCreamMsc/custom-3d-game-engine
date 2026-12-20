@@ -93,15 +93,9 @@ Run:
 .\Builds\GameEngine.exe
 ```
 
-The Lua editor is built as a separate executable:
-
-```powershell
-.\Builds\LuaScriptEditor.exe
-```
-
-It opens automatically when a Lua script is created or opened from the game
-engine. It supports Lua completion, API help, syntax checking, undo/redo, save,
-and reload.
+Lua scripts open inside the engine's center workspace in a **Lua Script** tab.
+The Scene and Lua Script tabs work like browser tabs; the script editor replaces
+the Scene View only in the center panel.
 
 The MinGW build statically links its GCC and C++ runtime libraries, so the editor can be
 launched without adding the MSYS2 runtime folder to `PATH`.

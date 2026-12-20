@@ -14,7 +14,6 @@ cmake -S . -B build -G Ninja `
 ```
 
 The build creates or updates `Builds/GameEngine.exe`.
-It also builds `Builds/LuaScriptEditor.exe`, the separate Lua code editor window.
 
 ## Build
 

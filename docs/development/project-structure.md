@@ -2,7 +2,6 @@
 
 ```text
 Source/main.cpp                 executable entry point
-Source/LuaScriptEditor.cpp      standalone Lua code editor executable
 Engine/Core/Application.*       window, frame loop, all editor UI
 Engine/Scene/Scene.*            scene object model
 Engine/Serialization/SceneSerializer.*  JSON scenes

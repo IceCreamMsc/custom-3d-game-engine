@@ -1,17 +1,15 @@
 # Lua Debugging
 
-The Lua editor runs as a separate OS window backed by
-`Builds/LuaScriptEditor.exe`. Changes are saved directly to the selected `.lua`
-file from that window.
+The Lua editor is a tab in the engine's center workspace. It is not a separate
+Windows process. Changes are saved directly to the selected `.lua` file.
 
-The standalone editor provides:
+The in-engine tab provides:
 
-- Ctrl+Space or **Lua > Complete** for context-aware completions.
+- Ctrl+Space or **Complete** for context-aware completions.
 - Prefix filtering after typing `game.`, `input.`, or `math.`.
-- Lua API reference entries.
-- **Lua > Check syntax** for parser diagnostics.
-- Jump-to-error-line support.
-- Undo/redo, save, reload, and F5 reload.
+- Lua API reference context.
+- **Check** for parser diagnostics.
+- Save, Save As, and Reload.
 
 ## Syntax check
 

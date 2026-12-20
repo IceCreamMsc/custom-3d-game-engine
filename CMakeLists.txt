@@ -83,11 +83,6 @@ add_executable(GameEngine
     ${ENGINE_SOURCES}
 )
 
-add_executable(LuaScriptEditor
-    Source/LuaScriptEditor.cpp
-    Engine/EditorUI/LuaCodeEditor.cpp
-)
-
 target_include_directories(GameEngine PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${raylib_SOURCE_DIR}/src
@@ -98,19 +93,8 @@ target_include_directories(GameEngine PRIVATE
 )
 target_link_libraries(GameEngine PRIVATE raylib rlimgui imgui_color_text_edit nlohmann_json::nlohmann_json lua)
 
-target_include_directories(LuaScriptEditor PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${raylib_SOURCE_DIR}/src
-    ${rlimgui_SOURCE_DIR}
-    ${imgui_SOURCE_DIR}
-    ${imgui_color_text_edit_SOURCE_DIR}
-    ${lua_SOURCE_DIR}/src
-)
-target_link_libraries(LuaScriptEditor PRIVATE raylib rlimgui imgui_color_text_edit lua)
-
 if(MINGW)
     target_link_options(GameEngine PRIVATE -static)
-    target_link_options(LuaScriptEditor PRIVATE -static)
 endif()
 
 if(MSVC)
@@ -161,8 +145,5 @@ if(BUILD_TESTING)
 endif()
 
 set_target_properties(GameEngine PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Builds"
-)
-set_target_properties(LuaScriptEditor PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Builds"
 )

@@ -19,7 +19,7 @@ In the Inspector:
 
 1. Right-click the Cube.
 2. Choose **Add Lua Script**.
-3. The separate `LuaScriptEditor.exe` OS window opens automatically.
+3. The center workspace switches to the **Lua Script** tab.
 4. Enter or keep the generated lifecycle template.
 
 Example:

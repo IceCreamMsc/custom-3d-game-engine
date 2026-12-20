@@ -14,7 +14,7 @@ The main window is titled `GameEngine` and uses a resizable layout.
 | Inspector | Properties of the selected object and components |
 | Bottom panel | Project browser, Console, Output Log, and Problems |
 | Status bar | Current status and unsaved-change indicator |
-| Lua Script Editor | Separate `LuaScriptEditor.exe` OS window |
+| Lua Script Editor | Lua Script tab in the center workspace |
 
 ## Frame flow
 
