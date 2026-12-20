@@ -14,6 +14,7 @@
 #include <cctype>
 #include <cfloat>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
@@ -47,9 +48,136 @@ constexpr const char* ICON_TEXT_CUBE = "\u25A6";
 constexpr const char* ICON_TEXT_SPHERE = "\u25C9";
 constexpr const char* ICON_TEXT_PLANE = "\u25AC";
 
+// --- Icon library -------------------------------------------------------
+// Icons are PNG files in Assets/Icons (for example Assets/Icons/folder.png).
+// A missing file falls back to the Unicode symbol so the editor still works.
+enum class Icon {
+    Refresh, Folder, Scene, Code, Image, Document, File, Search, Empty,
+    Cube, Sphere, Plane, Count
+};
+
+struct IconSlot {
+    const char* fileName;
+    const char* fallback;
+    Texture2D texture{};
+    bool loaded = false;
+};
+
+IconSlot g_icons[static_cast<int>(Icon::Count)] = {
+    {"refresh", ICON_TEXT_REFRESH},   {"folder", ICON_TEXT_FOLDER},
+    {"scene", ICON_TEXT_SCENE},       {"code", ICON_TEXT_CODE},
+    {"image", ICON_TEXT_IMAGE},       {"document", ICON_TEXT_DOCUMENT},
+    {"file", ICON_TEXT_FILE},         {"search", ICON_TEXT_SEARCH},
+    {"empty", ICON_TEXT_EMPTY},       {"cube", ICON_TEXT_CUBE},
+    {"sphere", ICON_TEXT_SPHERE},     {"plane", ICON_TEXT_PLANE},
+};
+
+void UnloadIcons() {
+    for (IconSlot& slot : g_icons) {
+        if (slot.loaded) UnloadTexture(slot.texture);
+        slot.texture = Texture2D{};
+        slot.loaded = false;
+    }
+}
+
+/// Loads every PNG from Assets/Icons. Call after the window/GL context exists.
+void LoadIcons() {
+    UnloadIcons();
+    const std::filesystem::path candidates[] = {
+        std::filesystem::current_path() / "Assets" / "Icons",
+        std::filesystem::current_path() / "Icons"
+    };
+    for (const std::filesystem::path& folder : candidates) {
+        std::error_code error;
+        if (!std::filesystem::is_directory(folder, error) || error) continue;
+        for (IconSlot& slot : g_icons) {
+            if (slot.loaded) continue;
+            const std::filesystem::path file = folder / (std::string(slot.fileName) + ".png");
+            if (!std::filesystem::is_regular_file(file, error) || error) continue;
+            const Texture2D texture = LoadTexture(file.string().c_str());
+            if (texture.id == 0) continue;
+            SetTextureFilter(texture, TEXTURE_FILTER_BILINEAR);
+            slot.texture = texture;
+            slot.loaded = true;
+        }
+    }
+}
+
+void DrawIconAt(Icon icon, ImVec2 min, float size, ImU32 tint = IM_COL32_WHITE) {
+    const IconSlot& slot = g_icons[static_cast<int>(icon)];
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    if (slot.loaded) {
+        drawList->AddImage((ImTextureID)(uintptr_t)slot.texture.id,
+            min, ImVec2(min.x + size, min.y + size), ImVec2(0, 0), ImVec2(1, 1), tint);
+        return;
+    }
+    const ImVec2 textSize = ImGui::CalcTextSize(slot.fallback);
+    const ImU32 color = tint == IM_COL32_WHITE ? ImGui::GetColorU32(ImGuiCol_Text) : tint;
+    drawList->AddText(ImVec2(min.x + (size - textSize.x) * 0.5f,
+        min.y + (size - textSize.y) * 0.5f), color, slot.fallback);
+}
+
+/// Tree node with an icon in front of the label. Returns the same open state
+/// as ImGui::TreeNodeEx, and IsItemClicked()/IsItemHovered() still apply to it.
+bool IconTreeNode(const char* id, ImGuiTreeNodeFlags flags, Icon icon, const char* label) {
+    const ImVec2 start = ImGui::GetCursorScreenPos();
+    const float labelOffset = ImGui::GetTreeNodeToLabelSpacing();
+    const bool open = ImGui::TreeNodeEx(id, flags, "%s", "");
+    const float rowHeight = ImGui::GetItemRectSize().y;
+    const float iconSize = ImGui::GetFontSize();
+    const float iconX = start.x + labelOffset;
+    DrawIconAt(icon, ImVec2(iconX, start.y + (rowHeight - iconSize) * 0.5f), iconSize);
+    ImGui::GetWindowDrawList()->AddText(
+        ImVec2(iconX + iconSize + 6.0f, start.y + (rowHeight - ImGui::GetTextLineHeight()) * 0.5f),
+        ImGui::GetColorU32(ImGuiCol_Text), label);
+    return open;
+}
+
+/// Button that shows only an icon. The id must start with "##".
+bool IconButton(const char* id, Icon icon, ImVec2 size) {
+    const bool pressed = ImGui::Button(id, size);
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    const float iconSize = std::min(max.x - min.x, max.y - min.y) * 0.55f;
+    DrawIconAt(icon, ImVec2((min.x + max.x - iconSize) * 0.5f,
+        (min.y + max.y - iconSize) * 0.5f), iconSize);
+    return pressed;
+}
+
+/// Compact icon button that matches the height of ImGui::SmallButton.
+bool IconSmallButton(const char* id, Icon icon) {
+    const float height = ImGui::GetFontSize();
+    return IconButton(id, icon, ImVec2(height + 10.0f, height + 2.0f));
+}
+
+/// Non-interactive icon that takes up layout space like a small image.
+void IconImage(Icon icon, float size, ImU32 tint = IM_COL32_WHITE) {
+    const ImVec2 start = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(ImVec2(size, size));
+    DrawIconAt(icon, start, size, tint);
+}
+
 bool IsHiddenProjectFolder(const std::filesystem::path& path) {
     const std::string name = path.filename().string();
     return name == ".git" || name == ".vs" || name == "build" || name == "Builds";
+}
+
+// The text icons above are Unicode geometric symbols that fonts such as
+// JetBrains Mono do not contain, so ImGui draws them as boxes. Merging a
+// symbol-capable system font into the font that was just added supplies them.
+// Call this immediately after adding the font that should receive the glyphs.
+void MergeSymbolFallback(ImGuiIO& io, float size) {
+    const char* candidates[] = {
+        "C:\\Windows\\Fonts\\seguisym.ttf",
+        "C:\\Windows\\Fonts\\arialuni.ttf"
+    };
+    for (const char* path : candidates) {
+        if (!std::filesystem::exists(path)) continue;
+        ImFontConfig config;
+        config.MergeMode = true;
+        io.Fonts->AddFontFromFileTTF(path, size, &config);
+        return;
+    }
 }
 
 std::filesystem::path FindProjectFontFolder(const char* folderName) {
@@ -353,8 +481,14 @@ bool DrawVector3Control(const char* label, Vector3& value, float speed) {
     ImGui::PushID(label);
     const float labelWidth = 64.0f;
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    // Each DragFloat draws its axis label to the right of the field, so that
+    // label (text plus inner spacing) has to be reserved or the last axis is clipped.
+    const float axisLabelWidth =
+        ImGui::CalcTextSize("X").x + ImGui::GetStyle().ItemInnerSpacing.x;
     const float axisWidth = std::max(
-        36.0f, (ImGui::GetContentRegionAvail().x - labelWidth - spacing * 3.0f) / 3.0f);
+        36.0f,
+        (ImGui::GetContentRegionAvail().x - labelWidth - spacing * 2.0f -
+            axisLabelWidth * 3.0f) / 3.0f);
 
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("%s", label);
@@ -573,6 +707,8 @@ Application::Application() {
         }
     }
 
+    if (io.FontDefault != nullptr) MergeSymbolFallback(io, 15.0f);
+
     const std::filesystem::path editorFontPath =
         FindProjectFontFolder("ed_font");
     if (!editorFontPath.empty()) {
@@ -594,10 +730,12 @@ Application::Application() {
     if (io.FontDefault == nullptr) {
         io.FontDefault = io.Fonts->AddFontFromFileTTF(
             "Assets/Fonts/JetBrainsMono-Regular.ttf", 14.0f);
+        if (io.FontDefault != nullptr) MergeSymbolFallback(io, 14.0f);
     }
     io.ConfigWindowsMoveFromTitleBarOnly = true;
     io.FontGlobalScale = 1.0f;
     rlImGuiEndInitImGui();
+    LoadIcons();
     ConfigureEditorStyle();
 
     GameObject& cube = m_scene.CreateObject(ObjectType::Cube, "Cube");
@@ -606,6 +744,7 @@ Application::Application() {
 }
 
 Application::~Application() {
+    UnloadIcons();
     rlImGuiShutdown();
     CloseWindow();
 }
@@ -1483,9 +1622,9 @@ void Application::Run() {
         std::transform(lowerSearch.begin(), lowerSearch.end(), lowerSearch.begin(),
             [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
 
-        const bool sceneOpen = ImGui::TreeNodeEx("##SceneRoot",
+        const bool sceneOpen = IconTreeNode("##SceneRoot",
             ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanFullWidth,
-            "%s  %s", ICON_TEXT_FOLDER, m_scene.GetName().c_str());
+            Icon::Folder, m_scene.GetName().c_str());
         if (ImGui::IsItemClicked()) m_selectedObjectId = 0;
         if (ImGui::IsItemHovered()) {
             ImGui::SameLine();
@@ -1514,10 +1653,10 @@ void Application::Run() {
                     [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
                 if (!lowerSearch.empty() && lowerName.find(lowerSearch) == std::string::npos) continue;
 
-                const char* objectIcon = ICON_TEXT_EMPTY;
-                if (object.type == ObjectType::Cube) objectIcon = ICON_TEXT_CUBE;
-                else if (object.type == ObjectType::Sphere) objectIcon = ICON_TEXT_SPHERE;
-                else if (object.type == ObjectType::Plane) objectIcon = ICON_TEXT_PLANE;
+                Icon objectIcon = Icon::Empty;
+                if (object.type == ObjectType::Cube) objectIcon = Icon::Cube;
+                else if (object.type == ObjectType::Sphere) objectIcon = Icon::Sphere;
+                else if (object.type == ObjectType::Plane) objectIcon = Icon::Plane;
 
                 const std::string nodeId = "##Object" + std::to_string(object.id);
                 ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_SpanFullWidth |
@@ -1527,8 +1666,8 @@ void Application::Run() {
                 } else {
                     nodeFlags |= ImGuiTreeNodeFlags_DefaultOpen;
                 }
-                const bool objectOpen = ImGui::TreeNodeEx(
-                    nodeId.c_str(), nodeFlags, "%s  %s", objectIcon, object.name.c_str());
+                const bool objectOpen = IconTreeNode(
+                    nodeId.c_str(), nodeFlags, objectIcon, object.name.c_str());
                 if (ImGui::IsItemClicked()) m_selectedObjectId = object.id;
                 if (objectOpen && object.hasScript) {
                     std::filesystem::path scriptPath;
@@ -1540,10 +1679,10 @@ void Application::Run() {
                         : scriptPath.filename().string();
                     const std::string scriptNodeId =
                         "##ObjectLuaScript" + std::to_string(object.id);
-                    ImGui::TreeNodeEx(scriptNodeId.c_str(),
+                    IconTreeNode(scriptNodeId.c_str(),
                         ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen |
                         ImGuiTreeNodeFlags_SpanFullWidth,
-                        "%s  %s", ICON_TEXT_CODE, scriptName.c_str());
+                        Icon::Code, scriptName.c_str());
                     if (ImGui::IsItemClicked()) {
                         m_selectedObjectId = object.id;
                         if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
@@ -2877,7 +3016,7 @@ void Application::Run() {
         ImGui::SameLine(0.0f, 2.0f);
         if (ImGui::SmallButton("+ Lua Script")) createLuaScript(0, {});
         ImGui::SameLine(0.0f, 2.0f);
-        if (ImGui::SmallButton(ICON_TEXT_REFRESH)) refreshBrowser = true;
+        if (IconSmallButton("##RefreshBrowser", Icon::Refresh)) refreshBrowser = true;
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Refresh");
         ImGui::SameLine();
         if (ImGui::SmallButton("+ Folder")) {
@@ -2976,19 +3115,19 @@ void Application::Run() {
                 });
         };
 
-        const auto fileIcon = [](const std::filesystem::path& path) {
+        const auto fileIcon = [](const std::filesystem::path& path) -> Icon {
             const std::string name = path.filename().string();
             std::string extension = path.extension().string();
             std::transform(extension.begin(), extension.end(), extension.begin(),
                 [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-            if (name.ends_with(".scene.json")) return ICON_TEXT_SCENE;
-            if (extension == ".lua") return ICON_TEXT_CODE;
+            if (name.ends_with(".scene.json")) return Icon::Scene;
+            if (extension == ".lua") return Icon::Code;
             if (extension == ".cpp" || extension == ".h" || extension == ".hpp" ||
-                extension == ".c" || extension == ".cs") return ICON_TEXT_CODE;
+                extension == ".c" || extension == ".cs") return Icon::Code;
             if (extension == ".png" || extension == ".jpg" || extension == ".jpeg" ||
-                extension == ".bmp" || extension == ".tga" || extension == ".hdr") return ICON_TEXT_IMAGE;
-            if (extension == ".txt" || extension == ".md" || extension == ".log") return ICON_TEXT_DOCUMENT;
-            return ICON_TEXT_FILE;
+                extension == ".bmp" || extension == ".tga" || extension == ".hdr") return Icon::Image;
+            if (extension == ".txt" || extension == ".md" || extension == ".log") return Icon::Document;
+            return Icon::File;
         };
 
         if (assetGridView) {
@@ -3014,8 +3153,8 @@ void Application::Run() {
                     ImGui::PushID(entry.path().string().c_str());
                     const bool selected = selectedBrowserEntry == entry.path();
                     if (selected) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_HeaderActive]);
-                    const char* icon = isDirectory ? ICON_TEXT_FOLDER : fileIcon(entry.path());
-                    if (ImGui::Button(icon, ImVec2(assetTileSize, 56.0f))) {
+                    const Icon icon = isDirectory ? Icon::Folder : fileIcon(entry.path());
+                    if (IconButton("##AssetTile", icon, ImVec2(assetTileSize, 56.0f))) {
                         selectedBrowserEntry = entry.path();
                     }
                     if (selected) ImGui::PopStyleColor();
@@ -3057,11 +3196,11 @@ void Application::Run() {
                     std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(),
                         [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
                     if (lowerName.find(lowerBrowserSearch) != std::string::npos) {
-                        const char* icon = isDirectory ? ICON_TEXT_FOLDER : fileIcon(entry.path());
+                        const Icon icon = isDirectory ? Icon::Folder : fileIcon(entry.path());
                         const ImGuiTreeNodeFlags leafFlags = ImGuiTreeNodeFlags_Leaf |
                             ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanFullWidth |
                             (selectedBrowserEntry == entry.path() ? ImGuiTreeNodeFlags_Selected : 0);
-                        ImGui::TreeNodeEx(entry.path().string().c_str(), leafFlags, "%s  %s", icon, name.c_str());
+                        IconTreeNode(entry.path().string().c_str(), leafFlags, icon, name.c_str());
                         if (ImGui::IsItemClicked()) selectedBrowserEntry = entry.path();
                         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && ImGui::IsItemHovered()) {
                             if (isDirectory) navigateBrowserTo(entry.path(), true);
@@ -3128,8 +3267,8 @@ void Application::Run() {
                         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanFullWidth |
                             (entry.path() == browserDirectory ? ImGuiTreeNodeFlags_Selected : 0) |
                             (!hasChildren ? ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen : 0);
-                        const bool open = ImGui::TreeNodeEx(entry.path().string().c_str(), flags,
-                            "%s  %s", ICON_TEXT_FOLDER, name.c_str());
+                        const bool open = IconTreeNode(entry.path().string().c_str(), flags,
+                            Icon::Folder, name.c_str());
                         if (ImGui::IsItemClicked()) {
                             selectedBrowserEntry = entry.path();
                             navigateBrowserTo(entry.path(), true);
@@ -3160,11 +3299,11 @@ void Application::Run() {
                             ImGui::EndPopup();
                         }
                     } else {
-                        const char* icon = fileIcon(entry.path());
+                        const Icon icon = fileIcon(entry.path());
                         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_Leaf |
                             ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanFullWidth |
                             (selectedBrowserEntry == entry.path() ? ImGuiTreeNodeFlags_Selected : 0);
-                        ImGui::TreeNodeEx(entry.path().string().c_str(), flags, "%s  %s", icon, name.c_str());
+                        IconTreeNode(entry.path().string().c_str(), flags, icon, name.c_str());
                         if (ImGui::IsItemClicked()) selectedBrowserEntry = entry.path();
                         if (entry.path().extension() == ".lua" && ImGui::IsItemHovered()) {
                             ImGui::SameLine();
@@ -3218,8 +3357,8 @@ void Application::Run() {
                 }
             };
 
-            const bool workspaceOpen = ImGui::TreeNodeEx("##WorkspaceRoot", ImGuiTreeNodeFlags_DefaultOpen |
-                ImGuiTreeNodeFlags_SpanFullWidth, "%s  Workspace", ICON_TEXT_FOLDER);
+            const bool workspaceOpen = IconTreeNode("##WorkspaceRoot", ImGuiTreeNodeFlags_DefaultOpen |
+                ImGuiTreeNodeFlags_SpanFullWidth, Icon::Folder, "Workspace");
             if (ImGui::IsItemClicked()) navigateBrowserTo(projectRoot, true);
             if (ImGui::IsItemHovered()) {
                 ImGui::SameLine();
@@ -3277,7 +3416,7 @@ void Application::Run() {
         }
 
         ImGui::BeginChild("StatusBar", ImVec2(0, 28.0f), true);
-        ImGui::TextColored(ImVec4(0.32f, 0.75f, 0.91f, 1.0f), "%s", ICON_TEXT_EMPTY);
+        IconImage(Icon::Empty, ImGui::GetFontSize(), IM_COL32(82, 191, 232, 255));
         ImGui::SameLine();
         ImGui::Text("%s", status.c_str());
         if (sceneDirty) {
@@ -3321,5 +3460,5 @@ void Application::Run() {
 }
 
 void Application::DrawFrame() {}
-
+    
 }

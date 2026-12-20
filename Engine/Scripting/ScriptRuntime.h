@@ -23,8 +23,8 @@ public:
     using InputQuery = std::function<bool(const std::string&)>;
     using LogOutput = std::function<void(const std::string&)>;
 
-    explicit ScriptRuntime(Scene& scene, InputQuery keyDown, InputQuery keyPressed,
-        LogOutput logOutput = {});
+    ScriptRuntime(Scene& scene, InputQuery keyDown, InputQuery keyPressed,
+        InputQuery keyReleased, LogOutput logOutput = {});
     ~ScriptRuntime();
 
     ScriptRuntime(const ScriptRuntime&) = delete;
@@ -68,6 +68,7 @@ private:
     static int SetScale(lua_State* state);
     static int IsKeyDown(lua_State* state);
     static int WasKeyPressed(lua_State* state);
+    static int WasKeyReleased(lua_State* state);
     static int Print(lua_State* state);
     static void InstructionLimit(lua_State* state, lua_Debug* debug);
 
@@ -79,6 +80,7 @@ private:
     Scene& m_scene;
     InputQuery m_keyDown;
     InputQuery m_keyPressed;
+    InputQuery m_keyReleased;
     LogOutput m_logOutput;
     std::vector<Instance> m_instances;
     std::uint64_t m_currentObjectId = 0;

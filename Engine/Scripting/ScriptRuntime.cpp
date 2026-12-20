@@ -67,6 +67,7 @@ void RegisterSafeLibraries(lua_State* state) {
     // Module loading and process/debugging APIs are intentionally unavailable.
     RemoveGlobal(state, "dofile");
     RemoveGlobal(state, "loadfile");
+    RemoveGlobal(state, "load");
     RemoveGlobal(state, "require");
     RemoveGlobal(state, "collectgarbage");
 }
@@ -74,9 +75,9 @@ void RegisterSafeLibraries(lua_State* state) {
 }
 
 ScriptRuntime::ScriptRuntime(Scene& scene, InputQuery keyDown, InputQuery keyPressed,
-    LogOutput logOutput)
+    InputQuery keyReleased, LogOutput logOutput)
     : m_scene(scene), m_keyDown(std::move(keyDown)), m_keyPressed(std::move(keyPressed)),
-      m_logOutput(std::move(logOutput)) {}
+      m_keyReleased(std::move(keyReleased)), m_logOutput(std::move(logOutput)) {}
 
 ScriptRuntime::~ScriptRuntime() {
     Stop();
@@ -300,6 +301,14 @@ int ScriptRuntime::WasKeyPressed(lua_State* state) {
     return 1;
 }
 
+int ScriptRuntime::WasKeyReleased(lua_State* state) {
+    ScriptRuntime* runtime = FromLua(state);
+    if (runtime == nullptr || !lua_isstring(state, 1)) return luaL_error(state, "input.was_released expects a key name");
+    const char* key = lua_tostring(state, 1);
+    lua_pushboolean(state, runtime->m_keyReleased && runtime->m_keyReleased(key));
+    return 1;
+}
+
 int ScriptRuntime::Print(lua_State* state) {
     ScriptRuntime* runtime = FromLua(state);
     if (runtime == nullptr || !runtime->m_logOutput) return 0;
@@ -326,6 +335,7 @@ void ScriptRuntime::InstructionLimit(lua_State* state, lua_Debug*) {
 
 void ScriptRuntime::RegisterApi(lua_State* state) {
     // --- Base Lua globals -------------------------------------------------
+
     luaL_requiref(state, LUA_GNAME, luaopen_base, 1);
     lua_pop(state, 1);
     PushRuntimeFunction(state, this, Print);
@@ -355,6 +365,8 @@ void ScriptRuntime::RegisterApi(lua_State* state) {
     lua_setfield(state, -2, "is_down");
     PushRuntimeFunction(state, this, WasKeyPressed);
     lua_setfield(state, -2, "was_pressed");
+    PushRuntimeFunction(state, this, WasKeyReleased);
+    lua_setfield(state, -2, "was_released");
     lua_setglobal(state, "input");
 }
 
