@@ -6,6 +6,7 @@
 
 namespace Engine::EditorUI {
 
+/// @brief Persisted panel and browser layout settings.
 struct EditorLayoutSettings {
     float outlinerWidth = 255.0f;
     float inspectorWidth = 310.0f;
@@ -18,13 +19,16 @@ struct EditorLayoutSettings {
     int bottomTab = 0;
 };
 
+/// @brief Complete editor preference state stored in app config JSON.
 struct EditorPreferences {
     ThemeSettings theme;
     EditorLayoutSettings layout;
 };
 
 bool LoadPreferences(EditorPreferences& preferences, std::string& error);
+/// @brief Saves layout and theme preferences to the platform app-config location.
 bool SavePreferences(const EditorPreferences& preferences, std::string& error);
+/// @brief Compares all persisted theme and layout fields.
 bool PreferencesEqual(const EditorPreferences& lhs, const EditorPreferences& rhs);
 
 }

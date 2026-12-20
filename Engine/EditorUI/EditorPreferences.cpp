@@ -13,6 +13,7 @@ namespace {
 using Json = nlohmann::json;
 
 std::filesystem::path PreferencesFilePath() {
+    // Windows uses APPDATA; the fallbacks keep the same JSON format portable.
     if (const char* appData = std::getenv("APPDATA"); appData != nullptr && *appData != '\0') {
         return std::filesystem::path(appData) / "Custom3DGameEngine" / "editor-settings.json";
     }
@@ -67,6 +68,8 @@ bool EqualColor(const float (&lhs)[3], const float (&rhs)[3]) {
 }
 
 bool LoadPreferences(EditorPreferences& preferences, std::string& error) {
+    // Load into a local copy, then replace preferences only after every value
+    // has passed validation.
     error.clear();
     const std::filesystem::path path = PreferencesFilePath();
     std::error_code fileError;
@@ -129,6 +132,7 @@ bool LoadPreferences(EditorPreferences& preferences, std::string& error) {
 }
 
 bool SavePreferences(const EditorPreferences& preferences, std::string& error) {
+    // Write a temporary file first, then replace the real preferences file.
     error.clear();
     if (!ValidLayout(preferences.layout)) {
         error = "Editor layout values are outside the supported range.";

@@ -6,12 +6,15 @@
 
 namespace Engine::EditorUI {
 
+// Dirty state compares the live TextEditor text with the last saved baseline.
 bool LuaScriptDocument::IsDirty() const {
     return editor != nullptr && editor->Widget().GetText() != savedText;
 }
 
 LuaScriptDocument* LuaScriptWorkspace::OpenFile(
     const std::filesystem::path& path, std::string& error) {
+    // Canonicalize before comparing document paths; this prevents duplicate tabs
+    // for the same file reached through different relative path spellings.
     error.clear();
     std::error_code canonicalError;
     const std::filesystem::path normalizedPath = std::filesystem::weakly_canonical(path, canonicalError);
@@ -45,6 +48,7 @@ LuaScriptDocument* LuaScriptWorkspace::OpenFile(
 
 LuaScriptDocument& LuaScriptWorkspace::OpenSceneScript(
     std::uint64_t objectId, const std::string& name, const std::string& source) {
+    // Embedded scripts are keyed by object ID rather than a disk path.
     for (std::size_t index = 0; index < m_documents.size(); ++index) {
         LuaScriptDocument& document = *m_documents[index];
         if (document.objectId == objectId && objectId != 0) {
@@ -195,6 +199,7 @@ void LuaScriptWorkspace::Close(std::size_t index) {
 LuaScriptDocument& LuaScriptWorkspace::AddDocument(
     std::string title, std::filesystem::path path,
     std::uint64_t objectId, std::string source) {
+    // AddDocument is the single allocation point for an editor-owned script document.
     auto document = std::make_unique<LuaScriptDocument>();
     document->title = std::move(title);
     document->filePath = std::move(path);

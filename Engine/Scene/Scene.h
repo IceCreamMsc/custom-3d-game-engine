@@ -8,6 +8,7 @@
 
 namespace Engine {
 
+/// @brief Primitive/object kinds that can be displayed and serialized.
 enum class ObjectType {
     Empty,
     Cube,
@@ -15,24 +16,28 @@ enum class ObjectType {
     Plane
 };
 
+/// @brief Supported light component kinds.
 enum class LightType {
     Directional,
     Point,
     Spot
 };
 
+/// @brief Shapes supported by the collider component.
 enum class ColliderShape {
     Box,
     Sphere,
     Capsule
 };
 
+/// @brief World-space position, Euler rotation, and per-axis scale.
 struct Transform {
     Vector3 position{0.0f, 0.0f, 0.0f};
     Vector3 rotation{0.0f, 0.0f, 0.0f};
     Vector3 scale{1.0f, 1.0f, 1.0f};
 };
 
+/// @brief Visual primitive settings attached to a GameObject.
 struct MeshRendererComponent {
     bool enabled = true;
     Color tint{120, 155, 190, 255};
@@ -40,6 +45,7 @@ struct MeshRendererComponent {
     bool receiveShadows = true;
 };
 
+/// @brief Scene-camera settings. These are data, not the active viewport camera.
 struct CameraComponent {
     bool enabled = true;
     bool primary = false;
@@ -48,6 +54,7 @@ struct CameraComponent {
     float farClip = 1000.0f;
 };
 
+/// @brief Light data and guide settings.
 struct LightComponent {
     bool enabled = true;
     LightType type = LightType::Point;
@@ -58,6 +65,7 @@ struct LightComponent {
     float outerConeAngle = 35.0f;
 };
 
+/// @brief Rigid-body data. Current engine builds do not run a physics solver.
 struct RigidBodyComponent {
     bool enabled = true;
     bool kinematic = false;
@@ -67,6 +75,7 @@ struct RigidBodyComponent {
     float angularDamping = 0.05f;
 };
 
+/// @brief Collider shape data and trigger state.
 struct ColliderComponent {
     bool enabled = true;
     ColliderShape shape = ColliderShape::Box;
@@ -77,6 +86,7 @@ struct ColliderComponent {
     bool isTrigger = false;
 };
 
+/// @brief Lua source and file-backed script attachment.
 struct ScriptComponent {
     bool enabled = true;
     std::string sourcePath;
@@ -86,6 +96,7 @@ struct ScriptComponent {
         "end\n";
 };
 
+/// @brief A scene entity that stores direct component fields instead of virtual components.
 struct GameObject {
     std::uint64_t id = 0;
     std::string name;
@@ -105,6 +116,7 @@ struct GameObject {
     ScriptComponent script;
 };
 
+/// @brief Owns GameObjects and provides creation, lookup, and removal operations.
 class Scene {
 public:
     explicit Scene(std::string name = "Untitled");

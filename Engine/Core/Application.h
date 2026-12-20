@@ -9,14 +9,26 @@ struct ImFont;
 
 namespace Engine {
 
+/// @brief Owns the top-level application window and editor frame loop.
+///
+/// Application creates and runs the Raylib/ImGui editor, owns the active Scene,
+/// tracks the selected object, and coordinates scene, serialization, viewport,
+/// project-browser, and Lua-script UI state.
 class Application {
 public:
+    /// @brief Initializes Raylib, the ImGui renderer, fonts, and the initial scene.
     Application();
+
+    /// @brief Shuts down ImGui integration and closes the Raylib window.
     ~Application();
 
     Application(const Application&) = delete;
     Application& operator=(const Application&) = delete;
 
+    /// @brief Runs one application-owned frame loop until the window closes.
+    ///
+    /// The frame loop owns viewport rendering, editor panels, play mode, and
+    /// scene/script UI actions. This method does not return until shutdown.
     void Run();
 
 private:

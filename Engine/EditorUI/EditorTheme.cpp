@@ -6,6 +6,8 @@
 
 namespace Engine::EditorUI {
 
+// ApplyTheme intentionally updates the complete ImGui style table used by the
+// editor host, including custom palette overrides.
 void ApplyTheme(const ThemeSettings& settings) {
     ImGuiStyle& style = ImGui::GetStyle();
     style.WindowRounding = 0.0f;

@@ -16,13 +16,13 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <memory>
 #include <regex>
 #include <string>
-#include <cstdlib>
 #include <system_error>
 #include <vector>
 
@@ -30,6 +30,8 @@
 namespace Engine {
 namespace {
 
+// Scene/editor defaults and text icons are kept in this anonymous namespace
+// because they are implementation details of Application.
 constexpr const char* DefaultScenePath = "Assets/Scenes/Untitled.scene.json";
 constexpr float RightDragThreshold = 5.0f;
 constexpr const char* ICON_TEXT_REFRESH = "\u21BB";
@@ -48,6 +50,74 @@ constexpr const char* ICON_TEXT_PLANE = "\u25AC";
 bool IsHiddenProjectFolder(const std::filesystem::path& path) {
     const std::string name = path.filename().string();
     return name == ".git" || name == ".vs" || name == "build" || name == "Builds";
+}
+
+std::filesystem::path FindProjectFontFolder(const char* folderName) {
+    // Font lookup is project-relative and intentionally supports a conventional
+    // folder name so users can replace UI or code-editor fonts without C++ edits.
+    const std::filesystem::path candidates[] = {
+        std::filesystem::current_path() / "Fonts" / folderName,
+        std::filesystem::current_path() / "Assets" / "Fonts" / folderName,
+        std::filesystem::current_path() / folderName,
+        std::filesystem::current_path() / "Assets" / folderName
+    };
+    for (const std::filesystem::path& candidate : candidates) {
+        std::error_code error;
+        if (!std::filesystem::is_directory(candidate, error) || error) continue;
+        std::vector<std::filesystem::path> files;
+        std::filesystem::directory_iterator iterator(
+            candidate,
+            std::filesystem::directory_options::skip_permission_denied,
+            error);
+        const std::filesystem::directory_iterator end;
+        for (; !error && iterator != end; iterator.increment(error)) {
+            std::error_code entryError;
+            if (iterator->is_regular_file(entryError) && !entryError) {
+                const std::string extension =
+                    iterator->path().extension().string();
+                std::string lowerExtension = extension;
+                std::transform(
+                    lowerExtension.begin(), lowerExtension.end(),
+                    lowerExtension.begin(),
+                    [](unsigned char value) {
+                        return static_cast<char>(std::tolower(value));
+                    });
+                if (lowerExtension == ".ttf" || lowerExtension == ".otf") {
+                    files.push_back(iterator->path());
+                }
+            }
+        }
+        if (files.empty()) continue;
+        std::sort(files.begin(), files.end(),
+            [](const std::filesystem::path& lhs,
+               const std::filesystem::path& rhs) {
+                std::string lhsName = lhs.filename().string();
+                std::string rhsName = rhs.filename().string();
+                std::transform(lhsName.begin(), lhsName.end(), lhsName.begin(),
+                    [](unsigned char value) {
+                        return static_cast<char>(std::tolower(value));
+                    });
+                std::transform(rhsName.begin(), rhsName.end(), rhsName.begin(),
+                    [](unsigned char value) {
+                        return static_cast<char>(std::tolower(value));
+                    });
+                const auto preference = [](const std::string& name) {
+                    if (name.find("regular") != std::string::npos) return 0;
+                    if (name.find("medium") != std::string::npos) return 1;
+                    if (name.find("normal") != std::string::npos) return 2;
+                    if (name.find("book") != std::string::npos) return 3;
+                    return 4;
+                };
+                const int lhsPreference = preference(lhsName);
+                const int rhsPreference = preference(rhsName);
+                if (lhsPreference != rhsPreference) {
+                    return lhsPreference < rhsPreference;
+                }
+                return lhsName < rhsName;
+            });
+        return files.front();
+    }
+    return {};
 }
 
 enum class GizmoMode {
@@ -490,13 +560,30 @@ Application::Application() {
     ImGui::StyleColorsDark();
     ImGuiIO& io = ImGui::GetIO();
     io.Fonts->Clear();
-    const char* uiFontPath = "C:\\Windows\\Fonts\\segoeui.ttf";
-    if (std::filesystem::exists(uiFontPath)) {
-        io.FontDefault = io.Fonts->AddFontFromFileTTF(uiFontPath, 15.0f);
+    const std::filesystem::path gameFontPath =
+        FindProjectFontFolder("ge_font");
+    if (!gameFontPath.empty()) {
+        io.FontDefault = io.Fonts->AddFontFromFileTTF(
+            gameFontPath.string().c_str(), 15.0f);
     }
-    const char* codeFontPath = "Assets/Fonts/JetBrainsMono-Regular.ttf";
-    if (std::filesystem::exists(codeFontPath)) {
-        m_codeFont = io.Fonts->AddFontFromFileTTF(codeFontPath, 15.0f);
+    if (io.FontDefault == nullptr) {
+        const char* uiFontPath = "C:\\Windows\\Fonts\\segoeui.ttf";
+        if (std::filesystem::exists(uiFontPath)) {
+            io.FontDefault = io.Fonts->AddFontFromFileTTF(uiFontPath, 15.0f);
+        }
+    }
+
+    const std::filesystem::path editorFontPath =
+        FindProjectFontFolder("ed_font");
+    if (!editorFontPath.empty()) {
+        m_codeFont = io.Fonts->AddFontFromFileTTF(
+            editorFontPath.string().c_str(), 15.0f);
+    }
+    if (m_codeFont == nullptr) {
+        const char* codeFontPath = "Assets/Fonts/JetBrainsMono-Regular.ttf";
+        if (std::filesystem::exists(codeFontPath)) {
+            m_codeFont = io.Fonts->AddFontFromFileTTF(codeFontPath, 15.0f);
+        }
     }
     if (m_codeFont == nullptr) {
         const char* fallbackCodeFontPath = "C:\\Windows\\Fonts\\consola.ttf";
@@ -524,6 +611,9 @@ Application::~Application() {
 }
 
 void Application::Run() {
+    // --- Editor frame state ------------------------------------------------
+    // Most editor-only state remains local to Run so its lifetime and frame
+    // ownership are clear. Scene data remains in m_scene.
     Camera3D camera{};
     camera.position = {8.0f, 6.0f, 8.0f};
     camera.target = {0.0f, 0.0f, 0.0f};
@@ -557,6 +647,7 @@ void Application::Run() {
     std::filesystem::path pendingRenameScriptPath;
     char pendingRenameScriptName[128] = {};
     int centerWorkspaceTab = 0;
+    float luaEditorFontSize = 15.0f;
     bool sceneDirty = false;
     bool editSceneWasDirty = false;
     bool isPlaying = false;
@@ -953,6 +1044,7 @@ void Application::Run() {
     };
 
     while (!WindowShouldClose() && !exitRequested) {
+        // --- Per-frame runtime update --------------------------------------
         if (!scriptEditorOpen && !isPlaying &&
             IsKeyDown(KEY_LEFT_CONTROL) && IsKeyPressed(KEY_S)) {
             saveScene(m_sceneFilePath.empty() ? DefaultScenePath : m_sceneFilePath);
@@ -974,6 +1066,7 @@ void Application::Run() {
         BeginDrawing();
         ClearBackground(Color{14, 17, 22, 255});
 
+        // --- ImGui host and menu bar ---------------------------------------
         rlImGuiBegin();
 
         ImGuiViewport* mainViewport = ImGui::GetMainViewport();
@@ -1340,6 +1433,7 @@ void Application::Run() {
         ImGui::EndDisabled();
         ImGui::EndChild();
 
+        // --- Split workspace ------------------------------------------------
         const ImVec2 available = ImGui::GetContentRegionAvail();
         const float splitterWidth = 5.0f;
         const float outlinerMaxWidth = std::max(190.0f, std::min(360.0f, available.x * 0.34f));
@@ -1565,6 +1659,7 @@ void Application::Run() {
 
         if (showOutliner) ImGui::SameLine(0.0f, 0.0f);
         ImGui::BeginChild("Center", ImVec2(centerWidth, workHeight), true);
+        // The center workspace switches between Scene View and Lua Script content.
         ImGui::BeginChild("CenterTabs", ImVec2(0.0f, 29.0f), false);
         if (ImGui::Selectable("Scene", centerWorkspaceTab == 0,
                 ImGuiSelectableFlags_None, ImVec2(92.0f, 24.0f))) {
@@ -1580,6 +1675,28 @@ void Application::Run() {
 
         if (centerWorkspaceTab == 1) {
             EditorUI::LuaScriptDocument* document = scriptWorkspace.Active();
+            const bool ctrlHeld =
+                ImGui::GetIO().KeyCtrl ||
+                IsKeyDown(KEY_LEFT_CONTROL) ||
+                IsKeyDown(KEY_RIGHT_CONTROL);
+            if (ctrlHeld &&
+                (IsKeyPressed(KEY_EQUAL) || IsKeyPressed(KEY_KP_ADD))) {
+                luaEditorFontSize = std::clamp(luaEditorFontSize + 1.0f, 10.0f, 24.0f);
+            }
+            if (ctrlHeld &&
+                (IsKeyPressed(KEY_MINUS) || IsKeyPressed(KEY_KP_SUBTRACT))) {
+                luaEditorFontSize = std::clamp(luaEditorFontSize - 1.0f, 10.0f, 24.0f);
+            }
+            if (ctrlHeld && IsKeyPressed(KEY_ZERO)) {
+                luaEditorFontSize = 15.0f;
+            }
+            if (ctrlHeld && ImGui::IsWindowHovered() &&
+                ImGui::GetIO().MouseWheel != 0.0f) {
+                luaEditorFontSize = std::clamp(
+                    luaEditorFontSize +
+                    (ImGui::GetIO().MouseWheel > 0.0f ? 1.0f : -1.0f),
+                    10.0f, 24.0f);
+            }
             if (document == nullptr) {
                 ImGui::TextDisabled("No Lua script open.");
                 ImGui::TextWrapped(
@@ -1617,8 +1734,15 @@ void Application::Run() {
                 if (ImGui::Button(showCompletions ? "Hide Complete" : "Complete")) {
                     showCompletions = !showCompletions;
                 }
+                ImGui::SameLine();
+                ImGui::TextDisabled(
+                    "Zoom %d%%",
+                    static_cast<int>(std::round(
+                        luaEditorFontSize / 15.0f * 100.0f)));
                 ImGui::Separator();
-                if (m_codeFont != nullptr) ImGui::PushFont(m_codeFont);
+                if (m_codeFont != nullptr) {
+                    ImGui::PushFont(m_codeFont, luaEditorFontSize);
+                }
                 document->editor->Widget().Render(
                     "InEngineLuaCodeEditor",
                     ImVec2(0.0f, -1.0f),

@@ -25,6 +25,10 @@ int UpvalueIndex(int index) {
     return LUA_REGISTRYINDEX - index;
 }
 
+/// @brief Registers a C++/Lua C function with a pointer to ScriptRuntime.
+///
+/// The pointer is stored as a Lua closure upvalue. Lua C functions use
+/// FromLua() to recover it and access input callbacks, logging, and the Scene.
 void PushRuntimeFunction(lua_State* state, ScriptRuntime* runtime, lua_CFunction function) {
     lua_pushlightuserdata(state, runtime);
     lua_pushcclosure(state, function, 1);
@@ -49,6 +53,24 @@ void RemoveGlobal(lua_State* state, const char* name) {
     lua_setglobal(state, name);
 }
 
+/// @brief Loads the standard Lua libraries that scripts are allowed to use.
+void RegisterSafeLibraries(lua_State* state) {
+    luaL_requiref(state, LUA_TABLIBNAME, luaopen_table, 1);
+    lua_pop(state, 1);
+    luaL_requiref(state, LUA_STRLIBNAME, luaopen_string, 1);
+    lua_pop(state, 1);
+    luaL_requiref(state, LUA_MATHLIBNAME, luaopen_math, 1);
+    lua_pop(state, 1);
+    luaL_requiref(state, LUA_UTF8LIBNAME, luaopen_utf8, 1);
+    lua_pop(state, 1);
+
+    // Module loading and process/debugging APIs are intentionally unavailable.
+    RemoveGlobal(state, "dofile");
+    RemoveGlobal(state, "loadfile");
+    RemoveGlobal(state, "require");
+    RemoveGlobal(state, "collectgarbage");
+}
+
 }
 
 ScriptRuntime::ScriptRuntime(Scene& scene, InputQuery keyDown, InputQuery keyPressed,
@@ -64,6 +86,8 @@ bool ScriptRuntime::Start(std::string& error) {
     Stop();
     error.clear();
 
+    // One independent Lua state is created for each enabled script component.
+    // It prevents globals and lifecycle callbacks from leaking between objects.
     for (const GameObject& object : m_scene.GetObjects()) {
         if (!object.hasScript || !object.script.enabled) continue;
 
@@ -77,18 +101,7 @@ bool ScriptRuntime::Start(std::string& error) {
         }
 
         RegisterApi(instance.state);
-        luaL_requiref(instance.state, LUA_TABLIBNAME, luaopen_table, 1);
-        lua_pop(instance.state, 1);
-        luaL_requiref(instance.state, LUA_STRLIBNAME, luaopen_string, 1);
-        lua_pop(instance.state, 1);
-        luaL_requiref(instance.state, LUA_MATHLIBNAME, luaopen_math, 1);
-        lua_pop(instance.state, 1);
-        luaL_requiref(instance.state, LUA_UTF8LIBNAME, luaopen_utf8, 1);
-        lua_pop(instance.state, 1);
-        RemoveGlobal(instance.state, "dofile");
-        RemoveGlobal(instance.state, "loadfile");
-        RemoveGlobal(instance.state, "require");
-        RemoveGlobal(instance.state, "collectgarbage");
+        RegisterSafeLibraries(instance.state);
 
         m_instances.push_back(instance);
         Instance& stored = m_instances.back();
@@ -312,11 +325,13 @@ void ScriptRuntime::InstructionLimit(lua_State* state, lua_Debug*) {
 }
 
 void ScriptRuntime::RegisterApi(lua_State* state) {
+    // --- Base Lua globals -------------------------------------------------
     luaL_requiref(state, LUA_GNAME, luaopen_base, 1);
     lua_pop(state, 1);
     PushRuntimeFunction(state, this, Print);
     lua_setglobal(state, "print");
 
+    // --- game table: transform operations for the attached object ----------
     lua_newtable(state);
     PushRuntimeFunction(state, this, GetPosition);
     lua_setfield(state, -2, "get_position");
@@ -334,6 +349,7 @@ void ScriptRuntime::RegisterApi(lua_State* state) {
     lua_setfield(state, -2, "set_scale");
     lua_setglobal(state, "game");
 
+    // --- input table: frame state queried by the script --------------------
     lua_newtable(state);
     PushRuntimeFunction(state, this, IsKeyDown);
     lua_setfield(state, -2, "is_down");

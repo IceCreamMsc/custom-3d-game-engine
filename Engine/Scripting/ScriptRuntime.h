@@ -13,6 +13,11 @@ struct lua_Debug;
 
 namespace Engine {
 
+/// @brief Executes attached Lua scripts and exposes engine callbacks to Lua.
+///
+/// ScriptRuntime owns the Lua states created during Play mode and closes them
+/// in Stop(). It also stores non-owning references to the Scene and frame input
+/// callbacks. Lua callbacks execute in the application frame thread.
 class ScriptRuntime {
 public:
     using InputQuery = std::function<bool(const std::string&)>;
@@ -25,9 +30,25 @@ public:
     ScriptRuntime(const ScriptRuntime&) = delete;
     ScriptRuntime& operator=(const ScriptRuntime&) = delete;
 
+    /// @brief Starts all enabled scripts and calls optional start() callbacks.
+    /// @param error Receives a compiler, loader, or lifecycle error.
+    /// @return true when every enabled script started successfully.
     bool Start(std::string& error);
+
+    /// @brief Calls optional update(dt) callbacks for all active script states.
+    /// @param deltaTime Non-negative finite elapsed time.
+    /// @param error Receives the runtime error that stopped execution.
+    /// @return true when all callbacks completed.
     bool Update(float deltaTime, std::string& error);
+
+    /// @brief Stops execution and closes every owned Lua state.
     void Stop();
+
+    /// @brief Parses Lua source without executing it.
+    /// @param source Lua source text.
+    /// @param chunkName Name used in diagnostics.
+    /// @param error Receives a Lua parser error.
+    /// @return true when the source can be loaded.
     static bool ValidateSource(const std::string& source,
         const std::string& chunkName, std::string& error);
 

@@ -9,14 +9,17 @@
 
 namespace Engine::EditorUI {
 
+/// @brief One API entry used by completion and API-reference UI.
 struct LuaApiEntry {
     std::string label;
     std::string signature;
     std::string description;
 };
 
+/// @brief Wraps the ImGuiColorTextEdit TextEditor with Lua language settings.
 class LuaCodeEditor {
 public:
+    /// @brief Creates a Lua syntax editor with engine API and completion metadata.
     LuaCodeEditor();
 
     TextEditor& Widget();

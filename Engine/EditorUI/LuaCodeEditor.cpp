@@ -7,6 +7,7 @@
 namespace Engine::EditorUI {
 namespace {
 
+// LuaApiEntries is shared by completion and API-reference UI.
 const std::vector<LuaApiEntry> ApiEntries = {
     {"print", "print(...)", "Writes values to the editor Console and Output Log."},
     {"game.get_position", "game.get_position()", "Returns the current object's position as x, y, z."},
@@ -50,6 +51,7 @@ ImU32 Color(float red, float green, float blue) {
 }
 
 LuaCodeEditor::LuaCodeEditor() {
+    // Configure the Lua language definition once per editor document.
     TextEditor::LanguageDefinition language = TextEditor::LanguageDefinition::Lua();
     for (const LuaApiEntry& api : ApiEntries) {
         const std::size_t separator = api.label.find('.');

@@ -15,3 +15,8 @@ imgui.ini
 node_modules/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
+Fonts/ed_font/*
+Fonts/ge_font/*
+!Fonts/ed_font/.gitkeep
+!Fonts/ge_font/.gitkeep
+!Fonts/README.md

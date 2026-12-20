@@ -84,7 +84,8 @@ export default defineConfig({
           { text: 'Add components', link: '/development/adding-components' },
           { text: 'Add editor functionality', link: '/development/editor-integration' },
           { text: 'Test and build', link: '/development/testing' },
-          { text: 'Customization', link: '/development/customization' }
+          { text: 'Source maintenance map', link: '/development/source-maintenance' },
+          { text: 'Adding features and properties', link: '/development/customization' }
         ]
       },
       {

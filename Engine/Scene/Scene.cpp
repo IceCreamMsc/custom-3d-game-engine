@@ -7,6 +7,7 @@
 
 namespace Engine {
 
+/// Constructs an empty scene. Object IDs are allocated separately and start at 1.
 Scene::Scene(std::string name)
     : m_name(std::move(name)) {}
 
@@ -23,6 +24,7 @@ const std::vector<GameObject>& Scene::GetObjects() const {
 }
 
 GameObject& Scene::CreateObject(ObjectType type, std::string name) {
+    // IDs are monotonically allocated and are never reused in this Scene instance.
     if (m_nextId == 0 || m_nextId == std::numeric_limits<std::uint64_t>::max()) {
         throw std::overflow_error("The scene has exhausted its available object IDs.");
     }
@@ -50,6 +52,7 @@ bool Scene::AddObject(GameObject object) {
 }
 
 bool Scene::RemoveObject(std::uint64_t id) {
+    // GameObjects are stored in a vector, so removal may invalidate external pointers.
     const auto object = std::find_if(m_objects.begin(), m_objects.end(),
         [id](const GameObject& candidate) { return candidate.id == id; });
     if (object == m_objects.end()) {

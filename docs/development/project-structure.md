@@ -9,6 +9,7 @@ Engine/Scripting/ScriptRuntime.* Lua execution and bindings
 Engine/EditorUI/*.*             Themes, preferences, code editor
 Tests/*.cpp                     Standalone CTest executables
 Assets/                         Fonts and sample scene
+Fonts/                          Custom UI and Lua editor font folders
 Builds/                         Generated executable
 build/                          CMake/Ninja output
 docs/                           VitePress documentation

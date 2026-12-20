@@ -59,6 +59,7 @@ bool ReadBool(const Json& object, const char* key, bool& result) {
 }
 
 bool ReadComponents(const Json& value, GameObject& object) {
+    // A component is enabled only after its complete JSON object passes validation.
     if (!value.is_object()) return false;
 
     if (value.contains("meshRenderer")) {
@@ -176,6 +177,8 @@ bool ReadObject(const Json& value, GameObject& object) {
 }
 
 bool SceneSerializer::Save(const Scene& scene, const std::filesystem::path& path, std::string& error) {
+    // The save format is assembled as a complete JSON document before opening
+    // the destination, so serialization errors do not leave a partial in-memory scene.
     try {
         Json document = {
             {"version", 3},
@@ -281,6 +284,8 @@ bool SceneSerializer::Save(const Scene& scene, const std::filesystem::path& path
 }
 
 bool SceneSerializer::Load(const std::filesystem::path& path, Scene& scene, std::string& error) {
+    // Parse and validate a temporary Scene. Only after every object and component
+    // has passed validation is it moved into the caller-owned Scene.
     try {
         std::ifstream input(path, std::ios::binary);
         if (!input) {
