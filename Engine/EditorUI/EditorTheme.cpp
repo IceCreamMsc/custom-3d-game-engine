@@ -61,6 +61,33 @@ void ApplyTheme(const ThemeSettings& settings) {
     colors[ImGuiCol_ScrollbarGrabHovered] = light ? ImVec4(0.58f, 0.60f, 0.64f, 1.0f) : ImVec4(0.33f, 0.34f, 0.38f, 1.0f);
     colors[ImGuiCol_ScrollbarGrabActive] = accentMuted;
     colors[ImGuiCol_NavHighlight] = accent;
+
+    if (settings.useCustomColors) {
+        const ImVec4 mainBackground(
+            settings.mainBackground[0], settings.mainBackground[1], settings.mainBackground[2], 1.0f);
+        const ImVec4 panelBackground(
+            settings.panelBackground[0], settings.panelBackground[1], settings.panelBackground[2], 1.0f);
+        const ImVec4 secondaryBackground(
+            settings.secondaryBackground[0], settings.secondaryBackground[1],
+            settings.secondaryBackground[2], 1.0f);
+        const ImVec4 text(settings.text[0], settings.text[1], settings.text[2], 1.0f);
+        const ImVec4 border(settings.border[0], settings.border[1], settings.border[2], 1.0f);
+        colors[ImGuiCol_Text] = text;
+        colors[ImGuiCol_WindowBg] = mainBackground;
+        colors[ImGuiCol_ChildBg] = panelBackground;
+        colors[ImGuiCol_PopupBg] = panelBackground;
+        colors[ImGuiCol_MenuBarBg] = panelBackground;
+        colors[ImGuiCol_FrameBg] = secondaryBackground;
+        colors[ImGuiCol_FrameBgHovered] = secondaryBackground;
+        colors[ImGuiCol_FrameBgActive] = secondaryBackground;
+        colors[ImGuiCol_Button] = secondaryBackground;
+        colors[ImGuiCol_ButtonHovered] = panelBackground;
+        colors[ImGuiCol_Header] = secondaryBackground;
+        colors[ImGuiCol_HeaderHovered] = panelBackground;
+        colors[ImGuiCol_Border] = border;
+        colors[ImGuiCol_Separator] = border;
+        colors[ImGuiCol_ScrollbarBg] = mainBackground;
+    }
 }
 
 bool DrawSplitter(const char* id, bool vertical, float* size, float minimum,

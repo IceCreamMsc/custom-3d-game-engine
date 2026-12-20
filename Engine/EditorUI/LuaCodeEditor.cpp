@@ -1,0 +1,128 @@
+#include "Engine/EditorUI/LuaCodeEditor.h"
+
+#include "imgui.h"
+
+#include <algorithm>
+
+namespace Engine::EditorUI {
+namespace {
+
+const std::vector<LuaApiEntry> ApiEntries = {
+    {"print", "print(...)", "Writes values to the editor Console and Output Log."},
+    {"game.get_position", "game.get_position()", "Returns the current object's position as x, y, z."},
+    {"game.set_position", "game.set_position(x, y, z)", "Sets the current object's world position."},
+    {"game.translate", "game.translate(x, y, z)", "Adds a world-space offset to the current object's position."},
+    {"game.get_rotation", "game.get_rotation()", "Returns the current object's rotation as x, y, z degrees."},
+    {"game.set_rotation", "game.set_rotation(x, y, z)", "Sets the current object's rotation in degrees."},
+    {"game.get_scale", "game.get_scale()", "Returns the current object's scale as x, y, z."},
+    {"game.set_scale", "game.set_scale(x, y, z)", "Sets the current object's scale."},
+    {"input.is_down", "input.is_down(key)", "Returns whether a supported key is currently held."},
+    {"input.was_pressed", "input.was_pressed(key)", "Returns whether a supported key was pressed this frame."}
+};
+
+const std::vector<std::string> LuaKeywords = {
+    "and", "break", "do", "else", "elseif", "end", "false", "for", "function",
+    "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return",
+    "then", "true", "until", "while"
+};
+
+const std::vector<std::string> LuaBuiltins = {
+    "assert", "error", "getmetatable", "ipairs", "next", "pairs", "pcall",
+    "rawequal", "rawget", "rawlen", "rawset", "select", "setmetatable",
+    "tonumber", "tostring", "type", "xpcall"
+};
+
+const std::vector<std::string> LuaMath = {
+    "math.abs", "math.acos", "math.asin", "math.atan", "math.ceil", "math.cos",
+    "math.deg", "math.exp", "math.floor", "math.fmod", "math.huge", "math.log",
+    "math.max", "math.maxinteger", "math.min", "math.mininteger", "math.modf",
+    "math.pi", "math.rad", "math.random", "math.randomseed", "math.sin",
+    "math.sqrt", "math.tan", "math.tointeger", "math.type", "math.ult"
+};
+
+ImU32 Color(float red, float green, float blue) {
+    return IM_COL32(
+        static_cast<int>(red * 255.0f),
+        static_cast<int>(green * 255.0f),
+        static_cast<int>(blue * 255.0f), 255);
+}
+
+}
+
+LuaCodeEditor::LuaCodeEditor() {
+    TextEditor::LanguageDefinition language = TextEditor::LanguageDefinition::Lua();
+    for (const LuaApiEntry& api : ApiEntries) {
+        const std::size_t separator = api.label.find('.');
+        const std::string identifier = separator == std::string::npos
+            ? api.label : api.label.substr(separator + 1);
+        language.mIdentifiers[identifier] = {
+            TextEditor::Coordinates(0, 0), api.signature + "\n" + api.description
+        };
+    }
+    m_editor.SetLanguageDefinition(language);
+    m_editor.SetTabSize(4);
+    m_editor.SetShowWhitespaces(false);
+
+    TextEditor::Palette palette = TextEditor::GetDarkPalette();
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::Default)] = Color(0.88f, 0.90f, 0.94f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::Keyword)] = Color(0.76f, 0.60f, 0.98f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::Number)] = Color(0.95f, 0.70f, 0.45f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::String)] = Color(0.62f, 0.79f, 0.58f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::CharLiteral)] = Color(0.62f, 0.79f, 0.58f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::Identifier)] = Color(0.80f, 0.84f, 0.90f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::KnownIdentifier)] = Color(0.45f, 0.75f, 0.89f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::Comment)] = Color(0.48f, 0.54f, 0.59f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::MultiLineComment)] = Color(0.48f, 0.54f, 0.59f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::Background)] = Color(0.075f, 0.082f, 0.098f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::Cursor)] = Color(0.88f, 0.90f, 0.94f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::Selection)] = IM_COL32(105, 91, 174, 150);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::LineNumber)] = Color(0.40f, 0.45f, 0.51f);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::CurrentLineFill)] = IM_COL32(255, 255, 255, 10);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::CurrentLineFillInactive)] = IM_COL32(255, 255, 255, 5);
+    palette[static_cast<std::size_t>(TextEditor::PaletteIndex::CurrentLineEdge)] = IM_COL32(139, 120, 246, 90);
+    m_editor.SetPalette(palette);
+}
+
+TextEditor& LuaCodeEditor::Widget() {
+    return m_editor;
+}
+
+const TextEditor& LuaCodeEditor::Widget() const {
+    return m_editor;
+}
+
+const std::vector<LuaApiEntry>& LuaCodeEditor::ApiReference() {
+    return ApiEntries;
+}
+
+std::vector<std::string> LuaCodeEditor::CompletionCandidates(const std::string& context) {
+    std::vector<std::string> candidates;
+    const std::vector<std::string>* source = nullptr;
+    if (context == "game.") {
+        source = nullptr;
+        for (const LuaApiEntry& api : ApiEntries) {
+            if (api.label.rfind(context, 0) == 0) candidates.push_back(api.label.substr(context.size()));
+        }
+    } else if (context == "input.") {
+        for (const LuaApiEntry& api : ApiEntries) {
+            if (api.label.rfind(context, 0) == 0) candidates.push_back(api.label.substr(context.size()));
+        }
+    } else if (context == "math.") {
+        source = &LuaMath;
+        for (const std::string& entry : *source) candidates.push_back(entry.substr(context.size()));
+    } else if (context.empty()) {
+        candidates = LuaKeywords;
+        candidates.insert(candidates.end(), LuaBuiltins.begin(), LuaBuiltins.end());
+        for (const LuaApiEntry& api : ApiEntries) {
+            if (api.label.find('.') == std::string::npos) candidates.push_back(api.label);
+        }
+        candidates.push_back("game");
+        candidates.push_back("input");
+        candidates.push_back("math");
+    }
+    std::sort(candidates.begin(), candidates.end());
+    candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
+    return candidates;
+}
+
+}

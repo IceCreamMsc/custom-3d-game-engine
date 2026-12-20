@@ -10,6 +10,10 @@ include(FetchContent)
 FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git GIT_TAG 5.5)
 FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG master)
 FetchContent_Declare(rlimgui GIT_REPOSITORY https://github.com/raylib-extras/rlImGui.git GIT_TAG main)
+FetchContent_Declare(imgui_color_text_edit
+    GIT_REPOSITORY https://github.com/BalazsJako/ImGuiColorTextEdit.git
+    GIT_TAG ca2f9f1462e3b60e56351bc466acda448c5ea50d
+)
 FetchContent_Declare(nlohmann_json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG v3.11.3)
 FetchContent_Declare(lua
     URL https://www.lua.org/ftp/lua-5.4.8.tar.gz
@@ -25,6 +29,10 @@ endif()
 FetchContent_GetProperties(lua)
 if(NOT lua_POPULATED)
     FetchContent_Populate(lua)
+endif()
+FetchContent_GetProperties(imgui_color_text_edit)
+if(NOT imgui_color_text_edit_POPULATED)
+    FetchContent_Populate(imgui_color_text_edit)
 endif()
 
 file(GLOB LUA_SOURCES CONFIGURE_DEPENDS "${lua_SOURCE_DIR}/src/*.c")
@@ -55,6 +63,17 @@ add_library(rlimgui STATIC
 target_include_directories(rlimgui PUBLIC ${rlimgui_SOURCE_DIR} ${imgui_SOURCE_DIR})
 target_link_libraries(rlimgui PUBLIC raylib imgui)
 
+add_library(imgui_color_text_edit STATIC
+    ${imgui_color_text_edit_SOURCE_DIR}/TextEditor.cpp
+)
+target_include_directories(imgui_color_text_edit PUBLIC ${imgui_color_text_edit_SOURCE_DIR})
+target_link_libraries(imgui_color_text_edit PUBLIC imgui)
+if(MSVC)
+    target_compile_options(imgui_color_text_edit PRIVATE /W0)
+else()
+    target_compile_options(imgui_color_text_edit PRIVATE -w)
+endif()
+
 file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
     "Engine/*.cpp"
 )
@@ -69,9 +88,14 @@ target_include_directories(GameEngine PRIVATE
     ${raylib_SOURCE_DIR}/src
     ${rlimgui_SOURCE_DIR}
     ${imgui_SOURCE_DIR}
+    ${imgui_color_text_edit_SOURCE_DIR}
     ${lua_SOURCE_DIR}/src
 )
-target_link_libraries(GameEngine PRIVATE raylib rlimgui nlohmann_json::nlohmann_json lua)
+target_link_libraries(GameEngine PRIVATE raylib rlimgui imgui_color_text_edit nlohmann_json::nlohmann_json lua)
+
+if(MINGW)
+    target_link_options(GameEngine PRIVATE -static)
+endif()
 
 if(MSVC)
     target_compile_options(GameEngine PRIVATE /W4 /permissive-)
@@ -95,6 +119,29 @@ if(BUILD_TESTING)
     )
     target_link_libraries(SceneSerializerTests PRIVATE lua)
     add_test(NAME SceneSerializerTests COMMAND SceneSerializerTests)
+
+    add_executable(EditorPreferencesTests
+        Tests/EditorPreferencesTests.cpp
+        Engine/EditorUI/EditorPreferences.cpp
+    )
+    target_include_directories(EditorPreferencesTests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${nlohmann_json_SOURCE_DIR}/include
+    )
+    add_test(NAME EditorPreferencesTests COMMAND EditorPreferencesTests)
+
+    add_executable(LuaScriptWorkspaceTests
+        Tests/LuaScriptWorkspaceTests.cpp
+        Engine/EditorUI/LuaCodeEditor.cpp
+        Engine/EditorUI/LuaScriptWorkspace.cpp
+    )
+    target_include_directories(LuaScriptWorkspaceTests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${imgui_color_text_edit_SOURCE_DIR}
+        ${imgui_SOURCE_DIR}
+    )
+    target_link_libraries(LuaScriptWorkspaceTests PRIVATE imgui_color_text_edit imgui)
+    add_test(NAME LuaScriptWorkspaceTests COMMAND LuaScriptWorkspaceTests)
 endif()
 
 set_target_properties(GameEngine PROPERTIES

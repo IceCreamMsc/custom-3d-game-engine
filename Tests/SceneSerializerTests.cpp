@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -71,6 +72,7 @@ int main() {
     cube.collider.height = 1.8f;
     cube.collider.isTrigger = true;
     cube.hasScript = true;
+    cube.script.sourcePath = "Scripts/player.lua";
     cube.script.source =
         "function update(dt)\n"
         "    game.translate(dt, 0, 0)\n"
@@ -117,11 +119,12 @@ int main() {
             std::fabs(loadedCube->collider.height - 1.8f) < 0.0001f,
             "Serialized collider settings were not preserved.")) return 1;
     if (!Check(loadedCube->hasScript && loadedCube->script.enabled &&
+            loadedCube->script.sourcePath == "Scripts/player.lua" &&
             loadedCube->script.source ==
                 "function update(dt)\n"
                 "    game.translate(dt, 0, 0)\n"
                 "end\n",
-            "Serialized script source was not preserved.")) return 1;
+            "Serialized script source or path was not preserved.")) return 1;
 
     const std::filesystem::path legacyPath = testDirectory / "legacy.scene.json";
     {
@@ -141,16 +144,21 @@ int main() {
     scriptedObject.hasScript = true;
     scriptedObject.script.source =
         "function start()\n"
+        "    print(\"script started\", 7)\n"
         "    game.set_position(1, 2, 3)\n"
         "end\n"
         "function update(dt)\n"
         "    if input.is_down(\"W\") then game.translate(dt * 2, 0, 0) end\n"
         "    if input.was_pressed(\"SPACE\") then game.set_rotation(0, 90, 0) end\n"
         "end\n";
+    std::vector<std::string> scriptLogs;
     Engine::ScriptRuntime runtime(scriptedScene,
         [](const std::string& key) { return key == "W"; },
-        [](const std::string& key) { return key == "SPACE"; });
+        [](const std::string& key) { return key == "SPACE"; },
+        [&scriptLogs](const std::string& message) { scriptLogs.push_back(message); });
     if (!Check(runtime.Start(error), error.c_str())) return 1;
+    if (!Check(scriptLogs.size() == 1 && scriptLogs.front() == "script started\t7",
+            "Lua print output was not forwarded to the editor log.")) return 1;
     if (!Check(runtime.Update(0.5f, error), error.c_str())) return 1;
     const Engine::GameObject* movedObject = scriptedScene.FindObject(scriptedObject.id);
     if (!Check(movedObject != nullptr &&
@@ -158,6 +166,29 @@ int main() {
             std::fabs(movedObject->transform.position.y - 2.0f) < 0.0001f &&
             std::fabs(movedObject->transform.rotation.y - 90.0f) < 0.0001f,
             "Lua lifecycle, transform, or input bindings did not run.")) return 1;
+
+    const std::filesystem::path externalScriptPath = testDirectory / "Scripts" / "external.lua";
+    std::filesystem::create_directories(externalScriptPath.parent_path());
+    {
+        std::ofstream externalScript(externalScriptPath);
+        externalScript << "function update(dt) game.translate(dt, 0, 0) end\n";
+    }
+    scriptedObject.script.sourcePath = externalScriptPath.string();
+    if (!Check(runtime.Start(error), error.c_str())) return 1;
+    if (!Check(runtime.Update(0.25f, error), error.c_str())) return 1;
+    movedObject = scriptedScene.FindObject(scriptedObject.id);
+    if (!Check(movedObject != nullptr &&
+            std::fabs(movedObject->transform.position.x - 2.25f) < 0.0001f,
+            "Lua runtime did not load source from the attached script file.")) return 1;
+    scriptedObject.script.sourcePath.clear();
+
+    if (!Check(Engine::ScriptRuntime::ValidateSource(
+            "function update(dt) end\n", "valid.lua", error),
+            "Valid Lua source was rejected by the syntax checker.")) return 1;
+    if (!Check(!Engine::ScriptRuntime::ValidateSource(
+            "function update(dt)\n    local = 1\nend\n", "invalid.lua", error) &&
+            error.find("invalid.lua:2:") != std::string::npos,
+            "Lua syntax diagnostics did not include filename and source line.")) return 1;
 
     scriptedObject.script.source = "function update(dt) while true do end end";
     if (!Check(runtime.Start(error), error.c_str())) return 1;

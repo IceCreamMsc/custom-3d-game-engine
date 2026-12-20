@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <string>
 
+struct ImFont;
+
 namespace Engine {
 
 class Application {
@@ -23,6 +25,7 @@ private:
     Scene m_scene;
     std::uint64_t m_selectedObjectId = 0;
     std::string m_sceneFilePath;
+    ImFont* m_codeFont = nullptr;
 };
 
 }

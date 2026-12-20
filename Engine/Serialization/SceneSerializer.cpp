@@ -141,6 +141,10 @@ bool ReadComponents(const Json& value, GameObject& object) {
             !ReadBool(component, "enabled", object.script.enabled) ||
             !component.contains("source") || !component["source"].is_string()) return false;
         object.script.source = component["source"].get<std::string>();
+        if (component.contains("sourcePath")) {
+            if (!component["sourcePath"].is_string()) return false;
+            object.script.sourcePath = component["sourcePath"].get<std::string>();
+        }
         object.hasScript = true;
     }
     return true;
@@ -237,6 +241,7 @@ bool SceneSerializer::Save(const Scene& scene, const std::filesystem::path& path
             if (object.hasScript) {
                 components["script"] = {
                     {"enabled", object.script.enabled},
+                    {"sourcePath", object.script.sourcePath},
                     {"source", object.script.source}
                 };
             }

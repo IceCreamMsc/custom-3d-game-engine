@@ -25,17 +25,29 @@ Milestone 4 — Core scene components and Lua gameplay scripts:
 - Browse the project with a folder tree, breadcrumbs, back/forward navigation, search, folder creation, and scene creation; double-click `.scene.json` files to open them
 - Right-drag captures the cursor for uninterrupted orbiting and releases it on mouse-up
 
+Resize the Outliner, Inspector, and bottom workspace by dragging their splitters. Use
+**View → Save Layout** to save panel sizes, visibility, browser view, active bottom tab,
+and theme preferences; **View → Reset Layout** restores the default panel arrangement.
+Theme settings include dark and light palettes, a custom accent, and optional custom
+panel, control, text, and border colors. On Windows, editor preferences are stored under
+`%APPDATA%\Custom3DGameEngine\editor-settings.json`.
+
 Scene files are saved under `Assets/Scenes/` by default. Use **Save Scene As...** or
 **Open Scene...** to choose a project-relative or absolute file path. Scene documents
 save as JSON version 2; version 1 scenes remain loadable.
 
-Component settings and Lua source are saved in the scene. The current viewport uses
+Component settings and embedded Lua source are saved in the scene. The Script Editor
+also opens and saves standalone `.lua` files in tabs; create scripts under `Scripts/`,
+open them from the Content Browser, validate syntax, and use the API reference and
+context-sensitive completion. Use **Attach to Selected** to associate a file with the
+selected object. File-backed script paths are saved with the scene, and older scenes
+without a script path remain compatible. The current viewport uses
 mesh tint and draws collider/light guides, but the engine does not yet run physics
 simulation, apply lights or shadows to materials, render through scene cameras, or package
 a standalone game. Undo/redo, asset importing, and runtime packaging are planned
 follow-up milestones; their editor controls are not active yet.
 
-Lua scripts are stored inline with scene objects. Available APIs:
+Lua scripts use `start()` and `update(dt)` lifecycle functions. Available APIs:
 
 ```lua
 function start()
@@ -56,6 +68,7 @@ end
 `game` provides `get_position`, `set_position`, `translate`, `get_rotation`,
 `set_rotation`, `get_scale`, and `set_scale`. `input` provides `is_down(key)` and
 `was_pressed(key)` for W/A/S/D, Space, Shift, Ctrl, arrows, Enter, and Escape.
+Lua `print(...)` output is displayed in the editor Console and Output Log.
 Lua's filesystem, OS, module-loading, and debug libraries are not exposed, and script
 callbacks have an instruction budget. Stop restores the editor scene to its pre-play
 state; script changes made during play are not saved.
@@ -75,5 +88,8 @@ Run:
 ```powershell
 .\Builds\GameEngine.exe
 ```
+
+The MinGW build statically links its GCC and C++ runtime libraries, so the editor can be
+launched without adding the MSYS2 runtime folder to `PATH`.
 
 Dependencies are fetched automatically by CMake: Raylib, Dear ImGui, rlImGui, and nlohmann/json.

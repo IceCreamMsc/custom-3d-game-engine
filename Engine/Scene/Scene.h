@@ -79,6 +79,7 @@ struct ColliderComponent {
 
 struct ScriptComponent {
     bool enabled = true;
+    std::string sourcePath;
     std::string source =
         "function update(dt)\n"
         "    -- Example: game.translate(dt, 0, 0)\n"

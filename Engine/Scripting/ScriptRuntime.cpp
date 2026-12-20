@@ -8,6 +8,8 @@ extern "C" {
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <iterator>
 #include <utility>
 
 namespace Engine {
@@ -49,8 +51,10 @@ void RemoveGlobal(lua_State* state, const char* name) {
 
 }
 
-ScriptRuntime::ScriptRuntime(Scene& scene, InputQuery keyDown, InputQuery keyPressed)
-    : m_scene(scene), m_keyDown(std::move(keyDown)), m_keyPressed(std::move(keyPressed)) {}
+ScriptRuntime::ScriptRuntime(Scene& scene, InputQuery keyDown, InputQuery keyPressed,
+    LogOutput logOutput)
+    : m_scene(scene), m_keyDown(std::move(keyDown)), m_keyPressed(std::move(keyPressed)),
+      m_logOutput(std::move(logOutput)) {}
 
 ScriptRuntime::~ScriptRuntime() {
     Stop();
@@ -89,8 +93,28 @@ bool ScriptRuntime::Start(std::string& error) {
         m_instances.push_back(instance);
         Instance& stored = m_instances.back();
         m_currentObjectId = object.id;
-        if (luaL_loadbuffer(stored.state, object.script.source.data(),
-                object.script.source.size(), object.name.c_str()) != LUA_OK) {
+        std::string source = object.script.source;
+        std::string chunkName = object.name;
+        if (!object.script.sourcePath.empty()) {
+            std::ifstream scriptFile(object.script.sourcePath, std::ios::binary);
+            if (!scriptFile) {
+                error = "Could not open script '" + object.script.sourcePath + "' on '" +
+                    object.name + "'.";
+                Stop();
+                return false;
+            }
+            source.assign(std::istreambuf_iterator<char>(scriptFile), std::istreambuf_iterator<char>());
+            if (scriptFile.bad()) {
+                error = "Could not read script '" + object.script.sourcePath + "' on '" +
+                    object.name + "'.";
+                Stop();
+                return false;
+            }
+            chunkName = object.script.sourcePath;
+        }
+        if (chunkName.empty() || chunkName.front() != '@') chunkName.insert(chunkName.begin(), '@');
+        if (luaL_loadbuffer(stored.state, source.data(),
+                source.size(), chunkName.c_str()) != LUA_OK) {
             const char* message = lua_tostring(stored.state, -1);
             error = message == nullptr ? "Unknown Lua compile error." : message;
             Stop();
@@ -138,6 +162,28 @@ void ScriptRuntime::Stop() {
         if (instance.state != nullptr) lua_close(instance.state);
     }
     m_instances.clear();
+}
+
+bool ScriptRuntime::ValidateSource(
+    const std::string& source, const std::string& chunkName, std::string& error) {
+    error.clear();
+    lua_State* state = luaL_newstate();
+    if (state == nullptr) {
+        error = "Could not create a Lua parser state.";
+        return false;
+    }
+
+    std::string sourceName = chunkName;
+    if (sourceName.empty() || sourceName.front() != '@') sourceName.insert(sourceName.begin(), '@');
+    const int result = luaL_loadbuffer(state, source.data(), source.size(), sourceName.c_str());
+    if (result != LUA_OK) {
+        const char* message = lua_tostring(state, -1);
+        error = message == nullptr ? "Unknown Lua syntax error." : message;
+        lua_close(state);
+        return false;
+    }
+    lua_close(state);
+    return true;
 }
 
 ScriptRuntime* ScriptRuntime::FromLua(lua_State* state) {
@@ -241,6 +287,23 @@ int ScriptRuntime::WasKeyPressed(lua_State* state) {
     return 1;
 }
 
+int ScriptRuntime::Print(lua_State* state) {
+    ScriptRuntime* runtime = FromLua(state);
+    if (runtime == nullptr || !runtime->m_logOutput) return 0;
+
+    std::string message;
+    const int argumentCount = lua_gettop(state);
+    for (int argument = 1; argument <= argumentCount; ++argument) {
+        if (argument > 1) message.push_back('\t');
+        std::size_t length = 0;
+        const char* text = luaL_tolstring(state, argument, &length);
+        if (text != nullptr) message.append(text, length);
+        lua_pop(state, 1);
+    }
+    runtime->m_logOutput(message);
+    return 0;
+}
+
 void ScriptRuntime::InstructionLimit(lua_State* state, lua_Debug*) {
     auto* budget = *static_cast<InstructionBudget**>(lua_getextraspace(state));
     if (budget == nullptr) return;
@@ -251,6 +314,8 @@ void ScriptRuntime::InstructionLimit(lua_State* state, lua_Debug*) {
 void ScriptRuntime::RegisterApi(lua_State* state) {
     luaL_requiref(state, LUA_GNAME, luaopen_base, 1);
     lua_pop(state, 1);
+    PushRuntimeFunction(state, this, Print);
+    lua_setglobal(state, "print");
 
     lua_newtable(state);
     PushRuntimeFunction(state, this, GetPosition);

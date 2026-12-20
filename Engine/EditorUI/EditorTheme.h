@@ -10,6 +10,12 @@ enum class ThemeMode {
 struct ThemeSettings {
     ThemeMode mode = ThemeMode::Dark;
     float accent[3] = {0.545f, 0.471f, 0.965f};
+    bool useCustomColors = false;
+    float mainBackground[3] = {0.09f, 0.10f, 0.12f};
+    float panelBackground[3] = {0.12f, 0.13f, 0.15f};
+    float secondaryBackground[3] = {0.16f, 0.17f, 0.19f};
+    float text[3] = {0.90f, 0.91f, 0.93f};
+    float border[3] = {0.22f, 0.23f, 0.26f};
 };
 
 void ApplyTheme(const ThemeSettings& settings);

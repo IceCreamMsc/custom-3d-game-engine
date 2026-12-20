@@ -16,8 +16,10 @@ namespace Engine {
 class ScriptRuntime {
 public:
     using InputQuery = std::function<bool(const std::string&)>;
+    using LogOutput = std::function<void(const std::string&)>;
 
-    explicit ScriptRuntime(Scene& scene, InputQuery keyDown, InputQuery keyPressed);
+    explicit ScriptRuntime(Scene& scene, InputQuery keyDown, InputQuery keyPressed,
+        LogOutput logOutput = {});
     ~ScriptRuntime();
 
     ScriptRuntime(const ScriptRuntime&) = delete;
@@ -26,6 +28,8 @@ public:
     bool Start(std::string& error);
     bool Update(float deltaTime, std::string& error);
     void Stop();
+    static bool ValidateSource(const std::string& source,
+        const std::string& chunkName, std::string& error);
 
 private:
     struct Instance {
@@ -43,6 +47,7 @@ private:
     static int SetScale(lua_State* state);
     static int IsKeyDown(lua_State* state);
     static int WasKeyPressed(lua_State* state);
+    static int Print(lua_State* state);
     static void InstructionLimit(lua_State* state, lua_Debug* debug);
 
     void RegisterApi(lua_State* state);
@@ -53,6 +58,7 @@ private:
     Scene& m_scene;
     InputQuery m_keyDown;
     InputQuery m_keyPressed;
+    LogOutput m_logOutput;
     std::vector<Instance> m_instances;
     std::uint64_t m_currentObjectId = 0;
 };
