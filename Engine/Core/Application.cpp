@@ -709,7 +709,6 @@ void Application::Run() {
             status = "Only .lua files can be opened in the Lua editor.";
             return false;
         }
-        launchLuaScriptEditor(path);
         if (scriptWorkspace.OpenFile(path, error) == nullptr) {
             status = "Script open failed: " + error;
             return false;
@@ -882,8 +881,9 @@ void Application::Run() {
         } else {
             status = "Created " + path.filename().string();
         }
-        pendingScriptEditorOpen = true;
-        scriptEditorOpen = true;
+        launchLuaScriptEditor(path);
+        pendingScriptEditorOpen = false;
+        scriptEditorOpen = false;
     };
 
     const auto performPendingAction = [&]() {

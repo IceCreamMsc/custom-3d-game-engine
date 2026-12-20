@@ -99,6 +99,10 @@ The Lua editor is built as a separate executable:
 .\Builds\LuaScriptEditor.exe
 ```
 
+It opens automatically when a Lua script is created or opened from the game
+engine. It supports Lua completion, API help, syntax checking, undo/redo, save,
+and reload.
+
 The MinGW build statically links its GCC and C++ runtime libraries, so the editor can be
 launched without adding the MSYS2 runtime folder to `PATH`.
 

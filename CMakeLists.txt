@@ -104,8 +104,9 @@ target_include_directories(LuaScriptEditor PRIVATE
     ${rlimgui_SOURCE_DIR}
     ${imgui_SOURCE_DIR}
     ${imgui_color_text_edit_SOURCE_DIR}
+    ${lua_SOURCE_DIR}/src
 )
-target_link_libraries(LuaScriptEditor PRIVATE raylib rlimgui imgui_color_text_edit)
+target_link_libraries(LuaScriptEditor PRIVATE raylib rlimgui imgui_color_text_edit lua)
 
 if(MINGW)
     target_link_options(GameEngine PRIVATE -static)

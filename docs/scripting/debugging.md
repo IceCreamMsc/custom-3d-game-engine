@@ -4,6 +4,15 @@ The Lua editor runs as a separate OS window backed by
 `Builds/LuaScriptEditor.exe`. Changes are saved directly to the selected `.lua`
 file from that window.
 
+The standalone editor provides:
+
+- Ctrl+Space or **Lua > Complete** for context-aware completions.
+- Prefix filtering after typing `game.`, `input.`, or `math.`.
+- Lua API reference entries.
+- **Lua > Check syntax** for parser diagnostics.
+- Jump-to-error-line support.
+- Undo/redo, save, reload, and F5 reload.
+
 ## Syntax check
 
 Use **Check** in the Lua editor toolbar. Valid syntax reports `Syntax is valid.`
