@@ -549,6 +549,10 @@ void Application::Run() {
     std::uint64_t rightClickObjectId = 0;
     std::uint64_t pendingHierarchyDuplicateId = 0;
     std::uint64_t pendingHierarchyDeleteId = 0;
+    std::uint64_t pendingRenameObjectId = 0;
+    char pendingRenameObjectName[128] = {};
+    std::filesystem::path pendingRenameScriptPath;
+    char pendingRenameScriptName[128] = {};
     bool sceneDirty = false;
     bool editSceneWasDirty = false;
     bool isPlaying = false;
@@ -557,6 +561,7 @@ void Application::Run() {
     std::unique_ptr<ScriptRuntime> scriptRuntime;
     EditorUI::LuaScriptWorkspace scriptWorkspace;
     bool scriptEditorOpen = false;
+    bool pendingScriptEditorOpen = false;
     char saveScriptAsPath[512] = "Scripts/NewScript.lua";
     char scriptFindText[128] = {};
     char scriptReplaceText[128] = {};
@@ -689,7 +694,7 @@ void Application::Run() {
         }
         scriptDiagnostic.clear();
         scriptDiagnosticLine = 0;
-        if (!scriptEditorOpen) ImGui::OpenPopup("Lua Script Editor");
+        pendingScriptEditorOpen = true;
         scriptEditorOpen = true;
         status = "Opened script " + path.filename().string();
         return true;
@@ -702,13 +707,18 @@ void Application::Run() {
         }
         if (!object.script.sourcePath.empty()) {
             const auto path = resolveScriptPath(object.script.sourcePath);
-            if (openScriptFile(path)) {
+            if (std::filesystem::exists(path) && openScriptFile(path)) {
                 EditorUI::LuaScriptDocument* document = scriptWorkspace.Active();
                 document->objectId = object.id;
+            } else {
+                scriptWorkspace.OpenSceneScript(
+                    object.id, object.name, object.script.source);
+                pendingScriptEditorOpen = true;
+                scriptEditorOpen = true;
             }
         } else {
             scriptWorkspace.OpenSceneScript(object.id, object.name, object.script.source);
-            if (!scriptEditorOpen) ImGui::OpenPopup("Lua Script Editor");
+            pendingScriptEditorOpen = true;
             scriptEditorOpen = true;
         }
         scriptDiagnostic.clear();
@@ -782,9 +792,12 @@ void Application::Run() {
         return valid;
     };
 
-    const auto createLuaScript = [&]() {
+    const auto createLuaScript = [&](std::uint64_t targetObjectId,
+                                      const std::filesystem::path& targetDirectory) {
         std::error_code directoryError;
-        std::filesystem::create_directories(projectRoot / "Scripts", directoryError);
+        const std::filesystem::path scriptsDirectory =
+            targetDirectory.empty() ? projectRoot / "Scripts" : targetDirectory;
+        std::filesystem::create_directories(scriptsDirectory, directoryError);
         if (directoryError) {
             status = "Could not create Scripts folder: " + directoryError.message();
             return;
@@ -794,7 +807,7 @@ void Application::Run() {
         for (int suffix = 0;; ++suffix) {
             const std::string fileName = suffix == 0 ? "NewScript.lua" :
                 "NewScript" + std::to_string(suffix) + ".lua";
-            path = projectRoot / "Scripts" / fileName;
+            path = scriptsDirectory / fileName;
             if (!std::filesystem::exists(path, existsError)) break;
             if (existsError) {
                 status = "Could not check script path: " + existsError.message();
@@ -815,11 +828,17 @@ void Application::Run() {
             status = "Could not create Lua script: " + error;
             return;
         }
-        GameObject* selectedObject = m_scene.FindObject(m_selectedObjectId);
+        GameObject* selectedObject = m_scene.FindObject(
+            targetObjectId != 0 ? targetObjectId : m_selectedObjectId);
+        if (targetObjectId == 0 && !targetDirectory.empty()) selectedObject = nullptr;
         if (selectedObject != nullptr) {
             selectedObject->hasScript = true;
             selectedObject->script.enabled = true;
-            selectedObject->script.sourcePath = "Scripts/" + path.filename().string();
+            const auto relative = path.lexically_relative(projectRoot);
+            selectedObject->script.sourcePath =
+                !relative.empty() &&
+                (relative.begin() == relative.end() || *relative.begin() != "..")
+                    ? relative.string() : path.string();
             selectedObject->script.source = templateSource;
             document->objectId = selectedObject->id;
             sceneDirty = true;
@@ -827,7 +846,7 @@ void Application::Run() {
         } else {
             status = "Created " + path.filename().string();
         }
-        if (!scriptEditorOpen) ImGui::OpenPopup("Lua Script Editor");
+        pendingScriptEditorOpen = true;
         scriptEditorOpen = true;
     };
 
@@ -1157,6 +1176,29 @@ void Application::Run() {
             if (ImGui::Button("Cancel", ImVec2(120, 0))) ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
         }
+        if (ImGui::BeginPopupModal("Rename Object", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::TextWrapped("Enter a new name for this object.");
+            ImGui::SetNextItemWidth(260.0f);
+            ImGui::InputText("Name", pendingRenameObjectName, IM_ARRAYSIZE(pendingRenameObjectName));
+            if (ImGui::Button("Rename", ImVec2(100.0f, 0.0f))) {
+                const std::string newName = pendingRenameObjectName;
+                if (!newName.empty()) {
+                    if (GameObject* object = m_scene.FindObject(pendingRenameObjectId)) {
+                        object->name = newName;
+                        sceneDirty = true;
+                        status = "Renamed object";
+                    }
+                    pendingRenameObjectId = 0;
+                    ImGui::CloseCurrentPopup();
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel", ImVec2(100.0f, 0.0f))) {
+                pendingRenameObjectId = 0;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
 
         ImGui::BeginChild("WorkspaceHeader", ImVec2(0, 34), true);
         const ImVec2 brandPosition = ImGui::GetCursorScreenPos();
@@ -1324,7 +1366,27 @@ void Application::Run() {
             ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanFullWidth,
             "%s  %s", ICON_TEXT_FOLDER, m_scene.GetName().c_str());
         if (ImGui::IsItemClicked()) m_selectedObjectId = 0;
+        if (ImGui::IsItemHovered()) {
+            ImGui::SameLine();
+            ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 28.0f);
+            if (ImGui::SmallButton("+##SceneRoot")) ImGui::OpenPopup("SceneRootAdd");
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Add Lua script");
+        }
+        if (ImGui::BeginPopup("SceneRootAdd")) {
+            if (ImGui::MenuItem("Lua Script")) createLuaScript(0, {});
+            ImGui::EndPopup();
+        }
         if (sceneOpen) {
+            if (m_selectedObjectId != 0 &&
+                !ImGui::GetIO().WantTextInput &&
+                IsKeyPressed(KEY_F2)) {
+                if (GameObject* selected = m_scene.FindObject(m_selectedObjectId)) {
+                    pendingRenameObjectId = selected->id;
+                    std::snprintf(pendingRenameObjectName,
+                        sizeof(pendingRenameObjectName), "%s", selected->name.c_str());
+                    ImGui::OpenPopup("Rename Object");
+                }
+            }
             for (const GameObject& object : m_scene.GetObjects()) {
                 std::string lowerName = object.name;
                 std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(),
@@ -1337,13 +1399,94 @@ void Application::Run() {
                 else if (object.type == ObjectType::Plane) objectIcon = ICON_TEXT_PLANE;
 
                 const std::string nodeId = "##Object" + std::to_string(object.id);
-                const ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_Leaf |
-                    ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_SpanFullWidth |
+                ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_SpanFullWidth |
                     (object.id == m_selectedObjectId ? ImGuiTreeNodeFlags_Selected : 0);
-                ImGui::TreeNodeEx(nodeId.c_str(), nodeFlags, "%s  %s", objectIcon, object.name.c_str());
+                if (!object.hasScript) {
+                    nodeFlags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+                } else {
+                    nodeFlags |= ImGuiTreeNodeFlags_DefaultOpen;
+                }
+                const bool objectOpen = ImGui::TreeNodeEx(
+                    nodeId.c_str(), nodeFlags, "%s  %s", objectIcon, object.name.c_str());
                 if (ImGui::IsItemClicked()) m_selectedObjectId = object.id;
+                if (objectOpen && object.hasScript) {
+                    std::filesystem::path scriptPath;
+                    if (!object.script.sourcePath.empty()) {
+                        scriptPath = resolveScriptPath(object.script.sourcePath);
+                    }
+                    const std::string scriptName = scriptPath.empty()
+                        ? "Lua Script"
+                        : scriptPath.filename().string();
+                    const std::string scriptNodeId =
+                        "##ObjectLuaScript" + std::to_string(object.id);
+                    ImGui::TreeNodeEx(scriptNodeId.c_str(),
+                        ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen |
+                        ImGuiTreeNodeFlags_SpanFullWidth,
+                        "%s  %s", ICON_TEXT_CODE, scriptName.c_str());
+                    if (ImGui::IsItemClicked()) {
+                        m_selectedObjectId = object.id;
+                        if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
+                            openSceneScript(*mutableObject);
+                        }
+                    }
+                    if (ImGui::IsItemHovered()) {
+                        ImGui::SetTooltip("Open Lua script");
+                    }
+                    if (ImGui::BeginPopupContextItem(
+                            ("ObjectLuaScriptContext" + std::to_string(object.id)).c_str())) {
+                        if (ImGui::MenuItem("Open Script")) {
+                            m_selectedObjectId = object.id;
+                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
+                                openSceneScript(*mutableObject);
+                            }
+                        }
+                        if (ImGui::MenuItem("Rename Script")) {
+                            pendingRenameScriptPath = scriptPath;
+                            const std::string baseName = scriptPath.empty()
+                                ? "Lua Script"
+                                : scriptPath.stem().string();
+                            std::snprintf(pendingRenameScriptName,
+                                sizeof(pendingRenameScriptName), "%s", baseName.c_str());
+                            ImGui::OpenPopup("Rename Lua Script");
+                        }
+                        if (!isPlaying && ImGui::MenuItem("Remove Lua Script")) {
+                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
+                                mutableObject->hasScript = false;
+                                sceneDirty = true;
+                                status = "Removed Lua script";
+                            }
+                        }
+                        ImGui::EndPopup();
+                    }
+                }
+                if (objectOpen && object.hasScript) ImGui::TreePop();
 
                 if (ImGui::BeginPopupContextItem(("ObjectContext" + std::to_string(object.id)).c_str())) {
+                    if (ImGui::MenuItem("Rename")) {
+                        pendingRenameObjectId = object.id;
+                        std::snprintf(pendingRenameObjectName,
+                            sizeof(pendingRenameObjectName), "%s", object.name.c_str());
+                        ImGui::OpenPopup("Rename Object");
+                    }
+                    if (!object.hasScript && ImGui::MenuItem("Add Lua Script")) {
+                        m_selectedObjectId = object.id;
+                        createLuaScript(object.id, {});
+                    } else if (object.hasScript) {
+                        if (ImGui::MenuItem("Open Lua Script")) {
+                            m_selectedObjectId = object.id;
+                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
+                                openSceneScript(*mutableObject);
+                            }
+                        }
+                        if (!isPlaying && ImGui::MenuItem("Remove Lua Script")) {
+                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
+                                mutableObject->hasScript = false;
+                                sceneDirty = true;
+                                status = "Removed Lua script";
+                            }
+                        }
+                    }
+                    ImGui::Separator();
                     if (ImGui::MenuItem("Duplicate")) pendingHierarchyDuplicateId = object.id;
                     if (ImGui::MenuItem("Delete")) pendingHierarchyDeleteId = object.id;
                     ImGui::EndPopup();
@@ -1747,10 +1890,6 @@ void Application::Run() {
                     selectedObject->hasCollider = true;
                     sceneDirty = true;
                 }
-                if (!selectedObject->hasScript && ImGui::MenuItem("Lua Script")) {
-                    selectedObject->hasScript = true;
-                    sceneDirty = true;
-                }
                 ImGui::EndPopup();
             }
 
@@ -1949,31 +2088,6 @@ void Application::Run() {
                 }
             }
 
-            if (selectedObject->hasScript) {
-                const bool open = ImGui::CollapsingHeader("Lua Script", ImGuiTreeNodeFlags_DefaultOpen);
-                if (ImGui::BeginPopupContextItem("Lua Script actions")) {
-                    if (ImGui::MenuItem("Remove Component", nullptr, false, !isPlaying)) {
-                        selectedObject->hasScript = false;
-                        sceneDirty = true;
-                    }
-                    ImGui::EndPopup();
-                }
-                if (open && selectedObject->hasScript) {
-                    ImGui::BeginDisabled(isPlaying);
-                    sceneDirty |= ImGui::Checkbox("Enabled##Script", &selectedObject->script.enabled);
-                    if (selectedObject->script.sourcePath.empty()) {
-                        ImGui::TextDisabled("Source: embedded in scene");
-                    } else {
-                        ImGui::TextWrapped("Source: %s", selectedObject->script.sourcePath.c_str());
-                    }
-                    if (ImGui::Button("Open Script Editor", ImVec2(-1, 0))) {
-                        openSceneScript(*selectedObject);
-                    }
-                    ImGui::EndDisabled();
-                    ImGui::TextDisabled("Lua 5.4  /  source saved with the scene");
-                }
-            }
-
             ImGui::Separator();
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.24f, 0.12f, 0.12f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.38f, 0.15f, 0.15f, 1.0f));
@@ -1995,13 +2109,24 @@ void Application::Run() {
                 155.0f, bottomMaxHeight);
         }
 
+        if (pendingScriptEditorOpen) pendingScriptEditorOpen = false;
         ImGui::SetNextWindowSize(ImVec2(1120.0f, 760.0f), ImGuiCond_Appearing);
         ImGui::SetNextWindowSizeConstraints(ImVec2(760.0f, 440.0f), ImVec2(FLT_MAX, FLT_MAX));
-        if (ImGui::BeginPopupModal("Lua Script Editor", nullptr,
-                ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
+        if (scriptEditorOpen &&
+            ImGui::Begin("Lua Script Editor", &scriptEditorOpen,
+                ImGuiWindowFlags_NoCollapse)) {
             EditorUI::LuaScriptDocument* document = scriptWorkspace.Active();
+            if (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S) && document != nullptr) {
+                if (document->filePath.empty()) {
+                    std::snprintf(saveScriptAsPath, sizeof(saveScriptAsPath),
+                        "Scripts/%s.lua", document->title.c_str());
+                    ImGui::OpenPopup("Save Lua Script As");
+                } else {
+                    saveScriptDocument(*document, false);
+                }
+            }
             ImGui::BeginChild("ScriptWorkspaceToolbar", ImVec2(0.0f, 40.0f), true);
-                if (ImGui::Button("New Script")) createLuaScript();
+                if (ImGui::Button("New Script")) createLuaScript(0, {});
                 ImGui::SameLine();
                 ImGui::BeginDisabled(document == nullptr || !document->editor->Widget().CanUndo());
                 if (ImGui::Button("Undo")) document->editor->Widget().Undo();
@@ -2020,6 +2145,17 @@ void Application::Run() {
                         } else {
                             saveScriptDocument(*document, false);
                         }
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Reload") && document != nullptr) {
+                    std::string reloadError;
+                    if (!scriptWorkspace.Reload(*document, reloadError)) {
+                        status = "Script reload failed: " + reloadError;
+                    } else {
+                        scriptDiagnostic.clear();
+                        scriptDiagnosticLine = 0;
+                        status = "Reloaded Lua script";
                     }
                 }
                 ImGui::SameLine();
@@ -2133,6 +2269,26 @@ void Application::Run() {
                         const std::string name = path.lexically_relative(scriptsDirectory).string();
                         if (!query.empty() && name.find(query) == std::string::npos) continue;
                         if (ImGui::Selectable(name.c_str())) openScriptFile(path);
+                        if (ImGui::BeginPopupContextItem(
+                                ("LuaExplorerFileContext" + path.string()).c_str())) {
+                            if (ImGui::MenuItem("Open Script")) openScriptFile(path);
+                            if (ImGui::MenuItem("Rename")) {
+                                pendingRenameScriptPath = path;
+                                std::snprintf(pendingRenameScriptName,
+                                    sizeof(pendingRenameScriptName), "%s",
+                                    path.stem().string().c_str());
+                                ImGui::OpenPopup("Rename Lua Script");
+                            }
+                            ImGui::EndPopup();
+                        }
+                    }
+                    if (ImGui::BeginPopupContextWindow(
+                            "LuaScriptExplorerBlank",
+                            ImGuiPopupFlags_MouseButtonRight)) {
+                        if (ImGui::MenuItem("Add New Lua Script")) {
+                            createLuaScript(0, scriptsDirectory);
+                        }
+                        ImGui::EndPopup();
                     }
                 } else if (scriptDirectoryError) {
                     ImGui::TextWrapped("Scripts folder error: %s", scriptDirectoryError.message().c_str());
@@ -2253,7 +2409,6 @@ void Application::Run() {
                         ImGui::OpenPopup("Unsaved Script Changes");
                     } else {
                         scriptEditorOpen = false;
-                        ImGui::CloseCurrentPopup();
                     }
                 }
             }
@@ -2270,6 +2425,75 @@ void Application::Run() {
                 }
                 ImGui::SameLine();
                 if (ImGui::Button("Cancel", ImVec2(100.0f, 0.0f))) ImGui::CloseCurrentPopup();
+                ImGui::EndPopup();
+            }
+
+            if (ImGui::BeginPopupModal("Rename Lua Script", nullptr,
+                    ImGuiWindowFlags_AlwaysAutoResize)) {
+                ImGui::TextWrapped("Enter a new name without the .lua extension.");
+                ImGui::SetNextItemWidth(260.0f);
+                ImGui::InputText("Name", pendingRenameScriptName,
+                    IM_ARRAYSIZE(pendingRenameScriptName));
+                if (ImGui::Button("Rename", ImVec2(100.0f, 0.0f))) {
+                    const std::string newName = pendingRenameScriptName;
+                    if (!newName.empty()) {
+                        if (!pendingRenameScriptPath.empty()) {
+                            std::filesystem::path newPath =
+                                pendingRenameScriptPath.parent_path() / (newName + ".lua");
+                            std::error_code renameError;
+                            if (!std::filesystem::exists(newPath, renameError) &&
+                                !renameError) {
+                                std::filesystem::rename(
+                                    pendingRenameScriptPath, newPath, renameError);
+                            }
+                            if (renameError) {
+                                status = "Lua script rename failed: " + renameError.message();
+                            } else {
+                                for (auto& document : scriptWorkspace.Documents()) {
+                                    if (document == nullptr) continue;
+                                    if (!document->filePath.empty() &&
+                                        std::filesystem::weakly_canonical(document->filePath) ==
+                                            std::filesystem::weakly_canonical(pendingRenameScriptPath)) {
+                                        document->filePath = newPath;
+                                        document->title = newName + ".lua";
+                                    }
+                                }
+                                for (const GameObject& object : m_scene.GetObjects()) {
+                                    if (object.hasScript && !object.script.sourcePath.empty()) {
+                                        const std::filesystem::path objectPath =
+                                            resolveScriptPath(object.script.sourcePath);
+                                        if (objectPath ==
+                                            std::filesystem::weakly_canonical(pendingRenameScriptPath)) {
+                                            const std::filesystem::path relative =
+                                                newPath.lexically_relative(projectRoot);
+                                            if (GameObject* mutableObject =
+                                                    m_scene.FindObject(object.id)) {
+                                                mutableObject->script.sourcePath =
+                                                    relative.empty() ||
+                                                    (relative.begin() != relative.end() &&
+                                                        *relative.begin() == "..")
+                                                        ? newPath.string() : relative.string();
+                                            }
+                                        }
+                                    }
+                                }
+                                sceneDirty = true;
+                                status = "Renamed Lua script";
+                            }
+                        } else if (EditorUI::LuaScriptDocument* document =
+                                       scriptWorkspace.Active()) {
+                            document->title = newName + ".lua";
+                            status = "Renamed scene Lua script";
+                        }
+                        pendingRenameScriptPath.clear();
+                        ImGui::CloseCurrentPopup();
+                    }
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Cancel", ImVec2(100.0f, 0.0f))) {
+                    pendingRenameScriptPath.clear();
+                    ImGui::CloseCurrentPopup();
+                }
                 ImGui::EndPopup();
             }
 
@@ -2301,9 +2525,8 @@ void Application::Run() {
                 }
                 ImGui::EndPopup();
             }
-            ImGui::EndPopup();
+            ImGui::End();
         }
-        if (!ImGui::IsPopupOpen("Lua Script Editor")) scriptEditorOpen = false;
 
         if (refreshBrowser) {
             browserEntries.clear();
@@ -2386,7 +2609,7 @@ void Application::Run() {
             ImGui::OpenPopup("Import Asset");
         }
         ImGui::SameLine(0.0f, 2.0f);
-        if (ImGui::SmallButton("+ Lua Script")) createLuaScript();
+        if (ImGui::SmallButton("+ Lua Script")) createLuaScript(0, {});
         ImGui::SameLine(0.0f, 2.0f);
         if (ImGui::SmallButton(ICON_TEXT_REFRESH)) refreshBrowser = true;
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Refresh");
@@ -2645,6 +2868,18 @@ void Application::Run() {
                             selectedBrowserEntry = entry.path();
                             navigateBrowserTo(entry.path(), true);
                         }
+                        if (ImGui::IsItemHovered()) {
+                            ImGui::SameLine();
+                            ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 28.0f);
+                            if (ImGui::SmallButton(("+##FolderAdd" + entry.path().string()).c_str())) {
+                                ImGui::OpenPopup(("FolderAddMenu" + entry.path().string()).c_str());
+                            }
+                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Add Lua script");
+                        }
+                        if (ImGui::BeginPopup(("FolderAddMenu" + entry.path().string()).c_str())) {
+                            if (ImGui::MenuItem("Add Lua Script")) createLuaScript(0, entry.path());
+                            ImGui::EndPopup();
+                        }
                         if (open && hasChildren) {
                             drawExplorerFolder(entry.path());
                             ImGui::TreePop();
@@ -2665,6 +2900,36 @@ void Application::Run() {
                             (selectedBrowserEntry == entry.path() ? ImGuiTreeNodeFlags_Selected : 0);
                         ImGui::TreeNodeEx(entry.path().string().c_str(), flags, "%s  %s", icon, name.c_str());
                         if (ImGui::IsItemClicked()) selectedBrowserEntry = entry.path();
+                        if (entry.path().extension() == ".lua" && ImGui::IsItemHovered()) {
+                            ImGui::SameLine();
+                            ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 28.0f);
+                            if (ImGui::SmallButton(("+##LuaFileAdd" + entry.path().string()).c_str())) {
+                                ImGui::OpenPopup(("LuaFileAddMenu" + entry.path().string()).c_str());
+                            }
+                            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Open or attach Lua script");
+                        }
+                        if (entry.path().extension() == ".lua" &&
+                            ImGui::BeginPopup(("LuaFileAddMenu" + entry.path().string()).c_str())) {
+                            if (ImGui::MenuItem("Open Script Editor")) openScriptFile(entry.path());
+                            if (m_scene.FindObject(m_selectedObjectId) != nullptr &&
+                                ImGui::MenuItem("Attach to Selected")) {
+                                openScriptFile(entry.path());
+                                if (EditorUI::LuaScriptDocument* document = scriptWorkspace.Active()) {
+                                    GameObject* target = m_scene.FindObject(m_selectedObjectId);
+                                    if (target != nullptr) {
+                                        target->hasScript = true;
+                                        target->script.enabled = true;
+                                        target->script.source = document->editor->Widget().GetText();
+                                        target->script.sourcePath =
+                                            entry.path().lexically_relative(projectRoot).string();
+                                        document->objectId = target->id;
+                                        sceneDirty = true;
+                                        status = "Attached " + name + " to " + target->name;
+                                    }
+                                }
+                            }
+                            ImGui::EndPopup();
+                        }
                         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && ImGui::IsItemHovered()) {
                             if (name.ends_with(".scene.json")) openScene(entry.path().string());
                             else if (entry.path().extension() == ".lua") openScriptFile(entry.path());
@@ -2690,6 +2955,18 @@ void Application::Run() {
             const bool workspaceOpen = ImGui::TreeNodeEx("##WorkspaceRoot", ImGuiTreeNodeFlags_DefaultOpen |
                 ImGuiTreeNodeFlags_SpanFullWidth, "%s  Workspace", ICON_TEXT_FOLDER);
             if (ImGui::IsItemClicked()) navigateBrowserTo(projectRoot, true);
+            if (ImGui::IsItemHovered()) {
+                ImGui::SameLine();
+                ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 28.0f);
+                if (ImGui::SmallButton("+##WorkspaceRoot")) {
+                    ImGui::OpenPopup("WorkspaceRootAdd");
+                }
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("Add Lua script");
+            }
+            if (ImGui::BeginPopup("WorkspaceRootAdd")) {
+                if (ImGui::MenuItem("Add Lua Script")) createLuaScript(0, projectRoot / "Scripts");
+                ImGui::EndPopup();
+            }
             if (workspaceOpen) {
                 drawExplorerFolder(projectRoot);
                 ImGui::TreePop();
