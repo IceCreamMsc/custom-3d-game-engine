@@ -2,6 +2,10 @@
 
 A C++20 desktop game engine editor built with Raylib and Dear ImGui.
 
+## Documentation
+
+Read the technical manual at [docs/index.md](docs/index.md).
+
 ## Current milestone
 
 Milestone 4 — Core scene components and Lua gameplay scripts:
@@ -87,6 +91,12 @@ Run:
 
 ```powershell
 .\Builds\GameEngine.exe
+```
+
+The Lua editor is built as a separate executable:
+
+```powershell
+.\Builds\LuaScriptEditor.exe
 ```
 
 The MinGW build statically links its GCC and C++ runtime libraries, so the editor can be

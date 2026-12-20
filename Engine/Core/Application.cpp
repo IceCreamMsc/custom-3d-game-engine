@@ -17,12 +17,15 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <regex>
 #include <string>
+#include <cstdlib>
 #include <system_error>
 #include <vector>
+
 
 namespace Engine {
 namespace {
@@ -682,20 +685,40 @@ void Application::Run() {
         return error ? path.lexically_normal() : normalized;
     };
 
+    const auto launchLuaScriptEditor = [&](const std::filesystem::path& path) {
+#ifdef _WIN32
+        const std::filesystem::path editorPath =
+            projectRoot / "Builds" / "LuaScriptEditor.exe";
+        std::string command = "start \"\" \"" + editorPath.string() +
+            "\" \"" + path.string() + "\"";
+        if (std::system(command.c_str()) != 0) {
+            status = "Could not launch separate Lua Script Editor.";
+            return false;
+        }
+        status = "Opened separate Lua Script Editor: " + path.filename().string();
+        return true;
+#else
+        status = "The separate Lua Script Editor executable is currently Windows-only.";
+        return false;
+#endif
+    };
+
     const auto openScriptFile = [&](const std::filesystem::path& path) {
         std::string error;
         if (path.extension() != ".lua") {
             status = "Only .lua files can be opened in the Lua editor.";
             return false;
         }
+        launchLuaScriptEditor(path);
         if (scriptWorkspace.OpenFile(path, error) == nullptr) {
             status = "Script open failed: " + error;
             return false;
         }
         scriptDiagnostic.clear();
         scriptDiagnosticLine = 0;
-        pendingScriptEditorOpen = true;
-        scriptEditorOpen = true;
+        launchLuaScriptEditor(path);
+        pendingScriptEditorOpen = false;
+        scriptEditorOpen = false;
         status = "Opened script " + path.filename().string();
         return true;
     };
@@ -711,15 +734,28 @@ void Application::Run() {
                 EditorUI::LuaScriptDocument* document = scriptWorkspace.Active();
                 document->objectId = object.id;
             } else {
-                scriptWorkspace.OpenSceneScript(
-                    object.id, object.name, object.script.source);
-                pendingScriptEditorOpen = true;
-                scriptEditorOpen = true;
+                std::filesystem::create_directories(projectRoot / "Scripts");
+                const std::filesystem::path path =
+                    projectRoot / "Scripts" / (object.name + ".lua");
+                std::ofstream output(path, std::ios::binary | std::ios::trunc);
+                if (output) output.write(object.script.source.data(),
+                    static_cast<std::streamsize>(object.script.source.size()));
+                object.script.sourcePath =
+                    (std::filesystem::path("Scripts") / path.filename()).string();
+                sceneDirty = true;
+                launchLuaScriptEditor(path);
             }
         } else {
-            scriptWorkspace.OpenSceneScript(object.id, object.name, object.script.source);
-            pendingScriptEditorOpen = true;
-            scriptEditorOpen = true;
+            std::filesystem::create_directories(projectRoot / "Scripts");
+            std::filesystem::path path =
+                projectRoot / "Scripts" / (object.name + ".lua");
+            std::ofstream output(path, std::ios::binary | std::ios::trunc);
+            if (output) output.write(object.script.source.data(),
+                static_cast<std::streamsize>(object.script.source.size()));
+            object.script.sourcePath =
+                (std::filesystem::path("Scripts") / path.filename()).string();
+            sceneDirty = true;
+            launchLuaScriptEditor(path);
         }
         scriptDiagnostic.clear();
         scriptDiagnosticLine = 0;
@@ -2112,7 +2148,7 @@ void Application::Run() {
         if (pendingScriptEditorOpen) pendingScriptEditorOpen = false;
         ImGui::SetNextWindowSize(ImVec2(1120.0f, 760.0f), ImGuiCond_Appearing);
         ImGui::SetNextWindowSizeConstraints(ImVec2(760.0f, 440.0f), ImVec2(FLT_MAX, FLT_MAX));
-        if (scriptEditorOpen &&
+        if (false && scriptEditorOpen &&
             ImGui::Begin("Lua Script Editor", &scriptEditorOpen,
                 ImGuiWindowFlags_NoCollapse)) {
             EditorUI::LuaScriptDocument* document = scriptWorkspace.Active();
