@@ -114,6 +114,13 @@ struct GameObject {
     ColliderComponent collider;
     bool hasScript = false;
     ScriptComponent script;
+    bool hasHealth = false;
+    ScriptComponent health;
+};
+
+struct healthComponent {
+    bool enabled = true;
+    float health = 100.0f;
 };
 
 /// @brief Owns GameObjects and provides creation, lookup, and removal operations.

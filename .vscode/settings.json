@@ -3,5 +3,9 @@
   "cmake.buildDirectory": "${workspaceFolder}/build",
   "C_Cpp.default.cppStandard": "c++20",
   "C_Cpp.default.compilerPath": "C:/msys64/mingw64/bin/g++.exe",
-  "stylua.targetReleaseVersion": "latest"
+  "stylua.targetReleaseVersion": "latest",
+  "editor.fontFamily": "'JetBrains Mono', Consolas, 'Courier New', monospace",
+  "editor.fontLigatures": true,
+  "editor.fontSize": 14,
+  "editor.lineHeight": 1.5
 }

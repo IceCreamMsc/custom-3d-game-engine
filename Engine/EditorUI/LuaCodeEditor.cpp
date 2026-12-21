@@ -18,7 +18,8 @@ const std::vector<LuaApiEntry> ApiEntries = {
     {"game.get_scale", "game.get_scale()", "Returns the current object's scale as x, y, z."},
     {"game.set_scale", "game.set_scale(x, y, z)", "Sets the current object's scale."},
     {"input.is_down", "input.is_down(key)", "Returns whether a supported key is currently held."},
-    {"input.was_pressed", "input.was_pressed(key)", "Returns whether a supported key was pressed this frame."}
+    {"input.was_pressed", "input.was_pressed(key)", "Returns whether a supported key was pressed this frame."},
+    {"input.was_released", "input.was_released(key)", "Returns whether a supported key was released this frame."}
 };
 
 const std::vector<std::string> LuaKeywords = {
@@ -39,6 +40,23 @@ const std::vector<std::string> LuaMath = {
     "math.max", "math.maxinteger", "math.min", "math.mininteger", "math.modf",
     "math.pi", "math.rad", "math.random", "math.randomseed", "math.sin",
     "math.sqrt", "math.tan", "math.tointeger", "math.type", "math.ult"
+};
+
+const std::vector<std::string> LuaString = {
+    "string.byte", "string.char", "string.find", "string.format", "string.gmatch",
+    "string.gsub", "string.len", "string.lower", "string.match", "string.pack",
+    "string.packsize", "string.rep", "string.reverse", "string.sub", "string.unpack",
+    "string.upper"
+};
+
+const std::vector<std::string> LuaTable = {
+    "table.concat", "table.insert", "table.move", "table.pack", "table.remove",
+    "table.sort", "table.unpack"
+};
+
+const std::vector<std::string> LuaUtf8 = {
+    "utf8.char", "utf8.charpattern", "utf8.codepoint", "utf8.codes", "utf8.len",
+    "utf8.offset"
 };
 
 ImU32 Color(float red, float green, float blue) {
@@ -112,6 +130,10 @@ std::vector<std::string> LuaCodeEditor::CompletionCandidates(const std::string& 
     } else if (context == "math.") {
         source = &LuaMath;
         for (const std::string& entry : *source) candidates.push_back(entry.substr(context.size()));
+    } else if (context == "string." || context == "table." || context == "utf8.") {
+        const std::vector<std::string>& library =
+            context == "string." ? LuaString : (context == "table." ? LuaTable : LuaUtf8);
+        for (const std::string& entry : library) candidates.push_back(entry.substr(context.size()));
     } else if (context.empty()) {
         candidates = LuaKeywords;
         candidates.insert(candidates.end(), LuaBuiltins.begin(), LuaBuiltins.end());
@@ -121,6 +143,9 @@ std::vector<std::string> LuaCodeEditor::CompletionCandidates(const std::string& 
         candidates.push_back("game");
         candidates.push_back("input");
         candidates.push_back("math");
+        candidates.push_back("string");
+        candidates.push_back("table");
+        candidates.push_back("utf8");
     }
     std::sort(candidates.begin(), candidates.end());
     candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());

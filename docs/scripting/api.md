@@ -48,6 +48,10 @@ end
 if input.was_pressed("SPACE") then
     game.set_rotation(0, 90, 0)
 end
+
+if input.was_released("SPACE") then
+    game.set_rotation(2,0,2)
+end
 ```
 
 ## `print`

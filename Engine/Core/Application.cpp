@@ -476,6 +476,163 @@ bool GetLuaCompletionContext(TextEditor& editor, std::string& context,
     return true;
 }
 
+// --- Lua auto-complete popup ------------------------------------------------
+// Suggestions appear while typing. Up/Down choose, Tab accepts, Esc closes.
+struct LuaAutoComplete {
+    bool enabled = true;
+    bool active = false;
+    bool dismissed = false;
+    int selected = 0;
+    std::string context;       // "game." when completing after a dot, otherwise empty
+    std::string typed;         // part of the word already typed
+    std::string lastKey;       // context + typed of the previous frame
+    std::string dismissedKey;  // context + typed when the popup was closed
+    std::vector<std::string> items;
+};
+
+bool IsInsideLuaStringOrComment(const std::string& line, std::size_t column) {
+    char quote = 0;
+    for (std::size_t i = 0; i < column && i < line.size(); ++i) {
+        const char c = line[i];
+        if (quote != 0) {
+            if (c == '\\') ++i;
+            else if (c == quote) quote = 0;
+        } else if (c == '"' || c == '\'') {
+            quote = c;
+        } else if (c == '-' && i + 1 < line.size() && line[i + 1] == '-') {
+            return true;
+        }
+    }
+    return quote != 0;
+}
+
+/// Rebuilds the suggestion list from the current caret position. Call before Render().
+void UpdateLuaAutoComplete(LuaAutoComplete& state, TextEditor& widget, bool editorFocused) {
+    state.active = false;
+    state.items.clear();
+    if (!state.enabled || !editorFocused || widget.HasSelection()) return;
+
+    std::string context;
+    std::string typed;
+    int replacementStart = 0;
+    GetLuaCompletionContext(widget, context, typed, replacementStart);
+
+    const std::string line = widget.GetCurrentLineText();
+    const TextEditor::Coordinates cursor = widget.GetCursorPosition();
+    const std::size_t column = std::min(
+        static_cast<std::size_t>(std::max(0, cursor.mColumn)), line.size());
+    if (IsInsideLuaStringOrComment(line, column)) return;
+    if (typed.empty() && context.empty()) {
+        state.dismissed = false;
+        return;
+    }
+    if (!typed.empty() && std::isdigit(static_cast<unsigned char>(typed[0])) != 0) return;
+
+    const std::string key = context + typed;
+    if (state.dismissed && key == state.dismissedKey) return;
+    state.dismissed = false;
+
+    std::vector<std::string> candidates = EditorUI::LuaCodeEditor::CompletionCandidates(context);
+    if (context.empty()) {
+        // Also offer words already used in the script (locals, function names).
+        const std::string text = widget.GetText();
+        for (std::size_t i = 0; i < text.size();) {
+            if (!IsCodeIdentifierCharacter(text[i]) ||
+                std::isdigit(static_cast<unsigned char>(text[i])) != 0) {
+                ++i;
+                continue;
+            }
+            const std::size_t wordStart = i;
+            while (i < text.size() && IsCodeIdentifierCharacter(text[i])) ++i;
+            if (i - wordStart >= 3) candidates.push_back(text.substr(wordStart, i - wordStart));
+        }
+        std::sort(candidates.begin(), candidates.end());
+        candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
+    }
+
+    for (const std::string& candidate : candidates) {
+        if (candidate == typed) continue;
+        if (candidate.rfind(typed, 0) == 0) state.items.push_back(candidate);
+        if (state.items.size() >= 8) break;
+    }
+    if (state.items.empty()) return;
+
+    if (key != state.lastKey) {
+        state.selected = 0;
+        state.lastKey = key;
+    }
+    state.selected = std::min(state.selected, static_cast<int>(state.items.size()) - 1);
+    state.context = context;
+    state.typed = typed;
+    state.active = true;
+}
+
+void AcceptLuaAutoComplete(LuaAutoComplete& state, TextEditor& widget, const std::string& candidate) {
+    const TextEditor::Coordinates cursor = widget.GetCursorPosition();
+    if (!state.typed.empty()) {
+        widget.SetSelection(
+            TextEditor::Coordinates(cursor.mLine, cursor.mColumn - static_cast<int>(state.typed.size())),
+            cursor);
+        widget.Delete();
+    }
+    widget.InsertText(candidate);
+    state.dismissed = true;
+    state.dismissedKey = state.context + candidate;
+    state.active = false;
+}
+
+/// Handles Up/Down/Tab/Esc while the popup is open. Returns true when a key was used,
+/// in which case the editor must ignore keyboard input for this frame.
+bool HandleLuaAutoCompleteKeys(LuaAutoComplete& state, TextEditor& widget) {
+    if (!state.active || state.items.empty()) return false;
+    const int count = static_cast<int>(state.items.size());
+    if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) {
+        state.selected = (state.selected + 1) % count;
+        return true;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) {
+        state.selected = (state.selected + count - 1) % count;
+        return true;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Tab, false) && !ImGui::GetIO().KeyShift) {
+        const std::string choice = state.items[static_cast<std::size_t>(state.selected)];
+        AcceptLuaAutoComplete(state, widget, choice);
+        return true;
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        state.dismissed = true;
+        state.dismissedKey = state.context + state.typed;
+        state.active = false;
+        return true;
+    }
+    return false;
+}
+
+/// Draws the suggestion list over the bottom-left of the editor area. Call after Render().
+void DrawLuaAutoComplete(const LuaAutoComplete& state, ImVec2 areaMin, ImVec2 areaMax) {
+    if (!state.active || state.items.empty()) return;
+    ImGui::SetNextWindowPos(
+        ImVec2(areaMin.x + 12.0f, areaMax.y - 12.0f), ImGuiCond_Always, ImVec2(0.0f, 1.0f));
+    ImGui::BeginTooltip();
+    for (int i = 0; i < static_cast<int>(state.items.size()); ++i) {
+        ImGui::Selectable(state.items[static_cast<std::size_t>(i)].c_str(), i == state.selected);
+    }
+
+    const std::string label = state.context + state.items[static_cast<std::size_t>(state.selected)];
+    for (const EditorUI::LuaApiEntry& api : EditorUI::LuaCodeEditor::ApiReference()) {
+        if (api.label != label) continue;
+        ImGui::Separator();
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
+        ImGui::TextUnformatted(api.signature.c_str());
+        ImGui::TextDisabled("%s", api.description.c_str());
+        ImGui::PopTextWrapPos();
+        break;
+    }
+    ImGui::Separator();
+    ImGui::TextDisabled("Up/Down choose   Tab accept   Esc close");
+    ImGui::EndTooltip();
+}
+
 bool DrawVector3Control(const char* label, Vector3& value, float speed) {
     bool changed = false;
     ImGui::PushID(label);
@@ -801,6 +958,7 @@ void Application::Run() {
     char scriptReplaceText[128] = {};
     char scriptExplorerSearch[128] = {};
     bool showCompletions = false;
+    LuaAutoComplete luaAutoComplete;
     bool showApiReference = true;
     std::string scriptDiagnostic;
     int scriptDiagnosticLine = 0;
@@ -1874,6 +2032,8 @@ void Application::Run() {
                     showCompletions = !showCompletions;
                 }
                 ImGui::SameLine();
+                ImGui::Checkbox("Auto##LuaAutoWindow", &luaAutoComplete.enabled);
+                ImGui::SameLine();
                 ImGui::TextDisabled(
                     "Zoom %d%%",
                     static_cast<int>(std::round(
@@ -1882,11 +2042,19 @@ void Application::Run() {
                 if (m_codeFont != nullptr) {
                     ImGui::PushFont(m_codeFont, luaEditorFontSize);
                 }
-                document->editor->Widget().Render(
-                    "InEngineLuaCodeEditor",
-                    ImVec2(0.0f, -1.0f),
-                    false);
+                {
+                    TextEditor& autoWidget = document->editor->Widget();
+                    UpdateLuaAutoComplete(luaAutoComplete, autoWidget,
+                        ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows));
+                    const bool autoUsedKey = HandleLuaAutoCompleteKeys(luaAutoComplete, autoWidget);
+                    autoWidget.SetHandleKeyboardInputs(!autoUsedKey);
+                    autoWidget.Render("InEngineLuaCodeEditor", ImVec2(0.0f, -1.0f), false);
+                    autoWidget.SetHandleKeyboardInputs(true);
+                }
+                const ImVec2 autoAreaMin = ImGui::GetItemRectMin();
+                const ImVec2 autoAreaMax = ImGui::GetItemRectMax();
                 if (m_codeFont != nullptr) ImGui::PopFont();
+                DrawLuaAutoComplete(luaAutoComplete, autoAreaMin, autoAreaMax);
                 if (showCompletions ||
                     (ImGui::GetIO().KeyCtrl &&
                      ImGui::IsKeyPressed(ImGuiKey_Space))) {
@@ -2594,6 +2762,8 @@ void Application::Run() {
                 ImGui::SameLine();
                 if (ImGui::Button("Complete")) showCompletions = !showCompletions;
                 ImGui::SameLine();
+                ImGui::Checkbox("Auto##LuaAutoPanel", &luaAutoComplete.enabled);
+                ImGui::SameLine();
                 if (ImGui::Button("Check") && document != nullptr) {
                     validateScriptDocument(*document);
                     TextEditor::ErrorMarkers markers;
@@ -2708,8 +2878,19 @@ void Application::Run() {
                     ImGui::GetContentRegionAvail().x - apiWidth - (showApiReference ? 5.0f : 0.0f));
                 ImGui::BeginChild("LuaEditorMain", ImVec2(editorWidth, -1.0f), true);
                 if (m_codeFont != nullptr) ImGui::PushFont(m_codeFont);
-                document->editor->Widget().Render("LuaCodeEditor", ImVec2(0.0f, -1.0f), false);
+                {
+                    TextEditor& autoWidget = document->editor->Widget();
+                    UpdateLuaAutoComplete(luaAutoComplete, autoWidget,
+                        ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows));
+                    const bool autoUsedKey = HandleLuaAutoCompleteKeys(luaAutoComplete, autoWidget);
+                    autoWidget.SetHandleKeyboardInputs(!autoUsedKey);
+                    autoWidget.Render("LuaCodeEditor", ImVec2(0.0f, -1.0f), false);
+                    autoWidget.SetHandleKeyboardInputs(true);
+                }
+                const ImVec2 autoAreaMin = ImGui::GetItemRectMin();
+                const ImVec2 autoAreaMax = ImGui::GetItemRectMax();
                 if (m_codeFont != nullptr) ImGui::PopFont();
+                DrawLuaAutoComplete(luaAutoComplete, autoAreaMin, autoAreaMax);
 
                 if (showCompletions ||
                     (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Space))) {
@@ -3460,5 +3641,5 @@ void Application::Run() {
 }
 
 void Application::DrawFrame() {}
-    
+
 }

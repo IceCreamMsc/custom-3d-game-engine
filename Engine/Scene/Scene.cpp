@@ -81,6 +81,7 @@ const char* ObjectTypeName(ObjectType type) {
     case ObjectType::Cube: return "Cube";
     case ObjectType::Sphere: return "Sphere";
     case ObjectType::Plane: return "Plane";
+    
     }
     return "Empty";
 }
@@ -90,6 +91,7 @@ bool ParseObjectType(const std::string& name, ObjectType& type) {
     else if (name == "Cube") type = ObjectType::Cube;
     else if (name == "Sphere") type = ObjectType::Sphere;
     else if (name == "Plane") type = ObjectType::Plane;
+    
     else return false;
     return true;
 }
