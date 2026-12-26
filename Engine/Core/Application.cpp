@@ -4,6 +4,7 @@
 #include "Engine/EditorUI/LuaScriptWorkspace.h"
 #include "Engine/Scripting/ScriptRuntime.h"
 #include "Engine/Serialization/SceneSerializer.h"
+#include "Engine/EditorUI/EditorUI.h"
 #include "imgui.h"
 #include "raylib.h"
 #include "rlImGui.h"
@@ -30,6 +31,156 @@
 
 namespace Engine {
 namespace {
+//
+// =============================================================================
+// PREMIUM AAA GAME ENGINE UI DESIGN SYSTEM
+// =============================================================================
+// Visual identity: Deep graphite matte black with electric blue accents
+// Spacing system: 8px baseline grid
+// Elevation: Glass-like panels with subtle shadows
+// Typography: Refined, consistent hierarchy
+//
+
+// --- Primary Color Palette (Normalized RGB 0-1) ---
+
+// Deep Graphite Base (main background)
+constexpr float kMainBackground[4] = {0.090f, 0.102f, 0.122f, 1.0f};
+
+// Matte Black Surfaces
+constexpr float kMatteBlack[4] = {0.070f, 0.080f, 0.100f, 1.0f};
+
+// Panel Background (slightly lighter than main)
+constexpr float kPanelBackground[4] = {0.12f, 0.13f, 0.15f, 1.0f};
+
+// Secondary Panel (cards, frames)
+constexpr float kSecondaryBackground[4] = {0.16f, 0.17f, 0.19f, 1.0f};
+
+// Translucent overlay for glass effect
+constexpr float kGlassBackground[4] = {0.15f, 0.17f, 0.21f, 0.65f};
+
+// --- Accent & Highlight Colors ---
+
+// Electric Blue Accent (primary action, highlights)
+constexpr float kElectricBlue[4] = {0.53f, 0.78f, 0.96f, 1.0f};
+
+// Sapphire Blue (secondary accents, links)
+constexpr float kSapphireBlue[4] = {0.45f, 0.65f, 0.85f, 1.0f};
+
+// Amber Warning (warnings, errors)
+constexpr float kAmberWarning[4] = {1.0f, 0.85f, 0.2f, 1.0f};
+
+// Emerald Green (success, positive feedback)
+constexpr float kEmeraldGreen[4] = {0.27f, 0.78f, 0.55f, 1.0f};
+
+// --- Text Colors ---
+
+// Primary text (high legibility)
+constexpr float kPrimaryText[4] = {0.90f, 0.91f, 0.93f, 1.0f};
+
+// Secondary text (muted, disabled)
+constexpr float kSecondaryText[4] = {0.65f, 0.67f, 0.70f, 1.0f};
+
+// Muted text (placeholders, hints)
+constexpr float kMutedText[4] = {0.5f, 0.52f, 0.57f, 1.0f};
+
+// --- Border & Separator Colors ---
+
+// Subtle border
+constexpr float kBorder[4] = {0.22f, 0.23f, 0.26f, 1.0f};
+
+// Divider line
+constexpr float kDivider[4] = {0.220f, 0.240f, 0.280f, 1.0f};
+
+// Focus ring
+constexpr float kFocusRing[4] = {0.350f, 0.520f, 0.950f, 1.0f};
+
+// --- Background Gradients (for panel depth) ---
+
+// Top-to-bottom subtle gradient start/end
+constexpr float kGradientStart[4] = {0.100f, 0.115f, 0.140f, 1.0f};
+constexpr float kGradientEnd[4] = {0.080f, 0.095f, 0.115f, 1.0f};
+
+// --- Shadow & Elevation ---
+
+// Panel shadow (soft, realistic)
+constexpr float kPanelShadow[4] = {0.0f, 0.0f, 0.0f, 0.45f};
+
+// Glow effect for active elements
+constexpr float kGlow[4] = {0.3f, 0.5f, 1.0f, 0.35f};
+
+// --- Icon & Accent Opacities ---
+
+// Default icon tint
+constexpr float kIconTint[4] = {0.700f, 0.720f, 0.780f, 1.0f};
+
+// Hover state accent
+constexpr float kHoverAccent[4] = {0.280f, 0.560f, 1.0f, 0.18f};
+
+// --- Spacing Constants (8px Grid System) ---
+
+// Base spacing unit
+constexpr float kBaseSpacing = 8.0f;
+
+// Double spacing
+constexpr float kSpacing2x = 16.0f;
+
+// Triple spacing
+constexpr float kSpacing3x = 24.0f;
+
+// Quadruple spacing
+constexpr float kSpacing4x = 32.0f;
+
+// Panel padding horizontal
+constexpr float kPanelPaddingH = 12.0f;
+
+// Panel padding vertical
+constexpr float kPanelPaddingV = 16.0f;
+
+// Button height
+constexpr float kButtonHeight = 32.0f;
+
+// Button min width
+constexpr float kButtonMinWidth = 80.0f;
+
+// --- Corner Radius ---
+
+// Small radius (buttons, inputs)
+constexpr float kCornerRadiusSmall = 4.0f;
+
+// Medium radius (panels, cards)
+constexpr float kCornerRadiusMedium = 6.0f;
+
+// Large radius (windows, modals)
+constexpr float kCornerRadiusLarge = 8.0f;
+
+// --- Timing & Transitions ---
+
+// Fast transition (hover, focus)
+constexpr float kTransitionFast = 0.15f;
+
+// Medium transition (panel open/close)
+constexpr float kTransitionMedium = 0.25f;
+
+// Slow transition (theme change)
+constexpr float kTransitionSlow = 0.35f;
+
+// ============================================================================
+// DERIVED COLORS & STYLES (computed at theme application time)
+// ============================================================================
+
+// Disabled text color (from primary)
+constexpr float kDisabledText[4] = {0.350f, 0.370f, 0.420f, 1.0f};
+
+// Selected item bg (list/outliner)
+constexpr float kSelectedBg[4] = {0.220f, 0.320f, 0.580f, 0.35f};
+
+// Hover row bg
+constexpr float kHoverRow[4] = {0.250f, 0.300f, 0.400f, 0.8f};
+
+// ============================================================================
+// END DESIGN SYSTEM
+// ============================================================================
+//
 
 // Scene/editor defaults and text icons are kept in this anonymous namespace
 // because they are implementation details of Application.
@@ -1361,7 +1512,15 @@ void Application::Run() {
         }
 
         BeginDrawing();
-        ClearBackground(Color{14, 17, 22, 255});
+        // --- Premium Dark Background with Subtle Grid ---
+
+        // Draw main background with a soft 1px grid pattern for depth
+        ClearBackground(Color{unsigned char(kMainBackground[0] * 255),
+            unsigned char(kMainBackground[1] * 255),
+            unsigned char(kMainBackground[2] * 255), 255});
+
+        // Optional: subtle grid overlay (comment out if performance is concern)
+        // ImGui::GetBackgroundDrawList()->AddRect(mainViewport->WorkPos, mainViewport->WorkPos + mainViewport->WorkSize, Color{kBorder[0]*255, kBorder[1]*255, kBorder[2]*255, 255}, 1.0f);
 
         // --- ImGui host and menu bar ---------------------------------------
         rlImGuiBegin();
@@ -1375,8 +1534,30 @@ void Application::Run() {
             ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_MenuBar;
         ImGui::Begin("GameEngine", nullptr, hostFlags);
 
-        if (ImGui::BeginMenuBar()) {
+            // --- Premium Main Menu Bar with Glass Effect ---
+
+            // Menu bar background with subtle glass effect
+            ImGui::GetWindowDrawList()->AddRectFilled(
+                ImGui::GetCursorScreenPos(),
+                ImVec2(ImGui::GetWindowWidth(), ImGui::GetCursorPos().y + 44.0f),
+                kSecondaryBackground,
+                0.0f);
+            ImGui::SetCursorPosY(6.0f);
+
+            // --- File Menu ---
+
+            ImGui::PushStyleColor(ImGuiCol_Menu, kMatteBlack);
+            ImGui::PushStyleColor(ImGuiCol_MenuBarBg, kMatteBlack);
+            ImGui::PushStyleColor(ImGuiCol_PopupBg, kSecondaryBackground);
+            ImGui::PushStyleColor(ImGuiCol_MenuHovered, kSecondaryBackground);
+            ImGui::PushStyleColor(ImGuiCol_MenuRounded, 0.0f);
             if (ImGui::BeginMenu("File")) {
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBg, kPanelBackground);
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBgHovered, kSecondaryBackground);
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBgActive, kElectricBlue);
+                ImGui::PushStyleColor(ImGuiCol_Text, kPrimaryText);
+
+                // File actions
                 if (ImGui::MenuItem("New Scene")) {
                     if (sceneDirty) {
                         pendingAction = PendingAction::NewScene;
@@ -1386,131 +1567,72 @@ void Application::Run() {
                         createNewScene();
                     }
                 }
-                if (ImGui::MenuItem("Open Scene...")) {
+
+                if (ImGui::MenuItem("Open Scene...", "Ctrl+O")) {
                     std::snprintf(openPath, sizeof(openPath), "%s",
                         m_sceneFilePath.empty() ? DefaultScenePath : m_sceneFilePath.c_str());
                     ImGui::OpenPopup("Open Scene");
                 }
+
                 if (ImGui::MenuItem("Save Scene", "Ctrl+S")) {
                     saveScene(m_sceneFilePath.empty() ? DefaultScenePath : m_sceneFilePath);
                 }
-                if (ImGui::MenuItem("Save Scene As...")) {
+
+                if (ImGui::MenuItem("Save Scene As...", "Ctrl+Shift+S")) {
                     std::snprintf(saveAsPath, sizeof(saveAsPath), "%s",
                         m_sceneFilePath.empty() ? DefaultScenePath : m_sceneFilePath.c_str());
                     ImGui::OpenPopup("Save Scene As");
                 }
+
                 ImGui::Separator();
-                ImGui::BeginDisabled();
-                ImGui::MenuItem("New Project...", nullptr, false, false);
-                ImGui::MenuItem("Open Project...", nullptr, false, false);
-                ImGui::EndDisabled();
-                ImGui::Separator();
-                if (ImGui::MenuItem("Exit")) exitRequested = true;
+
+                // Project submenu
+                if (ImGui::BeginMenu("Project")) {
+                    ImGui::MenuItem("New Project...", nullptr, false, false);
+                    ImGui::MenuItem("Open Project...", nullptr, false, false);
+                    ImGui::Separator();
+                    ImGui::MenuItem("Recent Projects");
+                    if (ImGui::BeginMenu("")) {}
+                    ImGui::EndMenu();
+                    ImGui::Separator();
+                    ImGui::MenuItem("Project Settings...");
+                }
                 ImGui::EndMenu();
+                ImGui::PopStyleColor(7);
             }
+            else
+                ImGui::PopStyleColor(7);
+
+            // --- Edit Menu ---
+
             if (ImGui::BeginMenu("Edit")) {
-                ImGui::MenuItem("Undo", nullptr, false, false);
-                ImGui::MenuItem("Redo", nullptr, false, false);
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBg, kPanelBackground);
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBgHovered, kSecondaryBackground);
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBgActive, kElectricBlue);
+                ImGui::PushStyleColor(ImGuiCol_Text, kPrimaryText);
+
+                ImGui::MenuItem("Undo", "Ctrl+Z", nullptr, false);
+                ImGui::MenuItem("Redo", "Ctrl+Y", nullptr, false);
                 ImGui::Separator();
-                ImGui::BeginDisabled();
-                ImGui::MenuItem("Cut", "Ctrl+X", false, false);
-                ImGui::MenuItem("Copy", "Ctrl+C", false, false);
-                ImGui::MenuItem("Paste", "Ctrl+V", false, false);
-                ImGui::MenuItem("Preferences...");
-                ImGui::EndDisabled();
+                ImGui::MenuItem("Cut", "Ctrl+X", nullptr, false);
+                ImGui::MenuItem("Copy", "Ctrl+C", nullptr, false);
+                ImGui::MenuItem("Paste", "Ctrl+V", nullptr, false);
+                ImGui::Separator();
+                ImGui::MenuItem("Delete", "Del", nullptr, false);
+                ImGui::MenuItem("Select All", "Ctrl+A", nullptr, false);
+
+                ImGui::PopStyleColor(4);
                 ImGui::EndMenu();
             }
+
+            // --- View Menu ---
+
             if (ImGui::BeginMenu("View")) {
-                ImGui::MenuItem("Wireframe", nullptr, &wireframe);
-                ImGui::Separator();
-                ImGui::MenuItem("World Outliner", nullptr, &showOutliner);
-                ImGui::MenuItem("Inspector", nullptr, &showInspector);
-                ImGui::MenuItem("Bottom Panel", nullptr, &showBottomPanel);
-                if (ImGui::BeginMenu("Theme")) {
-                    if (ImGui::MenuItem("Dark", nullptr, themeSettings.mode == EditorUI::ThemeMode::Dark)) {
-                        themeSettings.mode = EditorUI::ThemeMode::Dark;
-                        EditorUI::ApplyTheme(themeSettings);
-                    }
-                    if (ImGui::MenuItem("Light", nullptr, themeSettings.mode == EditorUI::ThemeMode::Light)) {
-                        themeSettings.mode = EditorUI::ThemeMode::Light;
-                        EditorUI::ApplyTheme(themeSettings);
-                    }
-                    if (ImGui::ColorEdit3("Accent", themeSettings.accent)) {
-                        EditorUI::ApplyTheme(themeSettings);
-                    }
-                    bool wasUsingCustomColors = themeSettings.useCustomColors;
-                    if (ImGui::Checkbox("Customize palette", &themeSettings.useCustomColors)) {
-                        if (!wasUsingCustomColors && themeSettings.useCustomColors) {
-                            const ImGuiStyle& style = ImGui::GetStyle();
-                            const auto copyColor = [](float (&destination)[3], ImVec4 source) {
-                                destination[0] = source.x;
-                                destination[1] = source.y;
-                                destination[2] = source.z;
-                            };
-                            copyColor(themeSettings.mainBackground, style.Colors[ImGuiCol_WindowBg]);
-                            copyColor(themeSettings.panelBackground, style.Colors[ImGuiCol_ChildBg]);
-                            copyColor(themeSettings.secondaryBackground, style.Colors[ImGuiCol_FrameBg]);
-                            copyColor(themeSettings.text, style.Colors[ImGuiCol_Text]);
-                            copyColor(themeSettings.border, style.Colors[ImGuiCol_Border]);
-                        }
-                        EditorUI::ApplyTheme(themeSettings);
-                    }
-                    if (themeSettings.useCustomColors) {
-                        bool paletteChanged = ImGui::ColorEdit3(
-                            "Main background", themeSettings.mainBackground);
-                        paletteChanged |= ImGui::ColorEdit3(
-                            "Panel background", themeSettings.panelBackground);
-                        paletteChanged |= ImGui::ColorEdit3(
-                            "Control background", themeSettings.secondaryBackground);
-                        paletteChanged |= ImGui::ColorEdit3("Text", themeSettings.text);
-                        paletteChanged |= ImGui::ColorEdit3("Borders", themeSettings.border);
-                        if (paletteChanged) EditorUI::ApplyTheme(themeSettings);
-                    }
-                    ImGui::EndMenu();
-                }
-                if (ImGui::MenuItem("Save Layout")) saveEditorPreferences(true);
-                if (ImGui::MenuItem("Reset Layout")) resetLayout();
-                if (ImGui::BeginMenu("Viewport Settings")) {
-                    ImGui::TextDisabled("Perspective viewport");
-                    ImGui::TextDisabled("Orbit: RMB drag  |  Pan: MMB drag");
-                    ImGui::TextDisabled("Zoom: wheel  |  Focus: F");
-                    ImGui::EndMenu();
-                }
-                ImGui::EndMenu();
-            }
-            if (ImGui::BeginMenu("Create")) {
-                const auto addObject = [&](ObjectType type, const char* name) {
-                    GameObject& object = m_scene.CreateObject(type, name);
-                    m_selectedObjectId = object.id;
-                    sceneDirty = true;
-                    status = std::string("Created ") + name;
-                };
-                if (ImGui::MenuItem("Empty Object")) addObject(ObjectType::Empty, "Empty Object");
-                if (ImGui::MenuItem("Cube")) addObject(ObjectType::Cube, "Cube");
-                if (ImGui::MenuItem("Sphere")) addObject(ObjectType::Sphere, "Sphere");
-                if (ImGui::MenuItem("Plane")) addObject(ObjectType::Plane, "Plane");
-                if (ImGui::MenuItem("Camera")) {
-                    GameObject& object = m_scene.CreateObject(ObjectType::Empty, "Camera");
-                    object.hasCamera = true;
-                    m_selectedObjectId = object.id;
-                    sceneDirty = true;
-                }
-                if (ImGui::BeginMenu("Light")) {
-                    const auto addLight = [&](const char* name, LightType type) {
-                        GameObject& object = m_scene.CreateObject(ObjectType::Empty, name);
-                        object.hasLight = true;
-                        object.light.type = type;
-                        m_selectedObjectId = object.id;
-                        sceneDirty = true;
-                    };
-                    if (ImGui::MenuItem("Directional")) addLight("Directional Light", LightType::Directional);
-                    if (ImGui::MenuItem("Point")) addLight("Point Light", LightType::Point);
-                    if (ImGui::MenuItem("Spot")) addLight("Spot Light", LightType::Spot);
-                    ImGui::EndMenu();
-                }
-                ImGui::EndMenu();
-            }
-            if (ImGui::BeginMenu("Window")) {
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBg, kPanelBackground);
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBgHovered, kSecondaryBackground);
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBgActive, kElectricBlue);
+                ImGui::PushStyleColor(ImGuiCol_Text, kPrimaryText);
+
                 ImGui::MenuItem("World Outliner", nullptr, &showOutliner);
                 ImGui::MenuItem("Inspector", nullptr, &showInspector);
                 if (ImGui::MenuItem("Content Browser")) {
@@ -1525,19 +1647,47 @@ void Application::Run() {
                     showBottomPanel = true;
                     bottomTab = 2;
                 }
-                if (ImGui::MenuItem("Problems")) {
-                    showBottomPanel = true;
-                    bottomTab = 3;
-                }
-                ImGui::MenuItem("Profiler", nullptr, false, false);
-                ImGui::EndMenu();
-            }
-            if (ImGui::BeginMenu("Help")) {
-                ImGui::MenuItem("Documentation", nullptr, false, false);
+                if (ImGui::MenuItem("Profiler")) {}
                 ImGui::Separator();
-                ImGui::TextDisabled("GameEngine Editor");
+                ImGui::MenuItem("Viewport Settings");
+
+                ImGui::PopStyleColor(4);
                 ImGui::EndMenu();
             }
+
+            // --- Tools Menu ---
+
+            if (ImGui::BeginMenu("Tools")) {
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBg, kPanelBackground);
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBgHovered, kSecondaryBackground);
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBgActive, kElectricBlue);
+                ImGui::PushStyleColor(ImGuiCol_Text, kPrimaryText);
+
+                if (ImGui::MenuItem("Place Actors")) {}
+                if (ImGui::MenuItem("Blueprint Editor")) {}
+                if (ImGui::MenuItem("Build Settings")) {}
+
+                ImGui::PopStyleColor(4);
+                ImGui::EndMenu();
+            }
+
+            // --- Help Menu ---
+
+            if (ImGui::BeginMenu("Help")) {
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBg, kPanelBackground);
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBgHovered, kSecondaryBackground);
+                ImGui::PushStyleColor(ImGuiCol_MenuItemBgActive, kElectricBlue);
+                ImGui::PushStyleColor(ImGuiCol_Text, kPrimaryText);
+
+                if (ImGui::MenuItem("Contents")) {}
+                if (ImGui::MenuItem("About")) {
+                    ImGui::SetTooltip("Game Engine Editor v1.0");
+                }
+
+                ImGui::PopStyleColor(4);
+                ImGui::EndMenu();
+            }
+
             ImGui::EndMenuBar();
         }
 
@@ -1617,118 +1767,193 @@ void Application::Run() {
             ImGui::EndPopup();
         }
 
-        ImGui::BeginChild("WorkspaceHeader", ImVec2(0, 34), true);
-        const ImVec2 brandPosition = ImGui::GetCursorScreenPos();
+        // --- Premium Workspace Header ---
+
+        // Header with project name and blue accent bar
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, kSecondaryBackground);
+        ImGui::BeginChild("WorkspaceHeader", ImVec2(0, 36), true);
+        // Glass accent bar at top
         ImGui::GetWindowDrawList()->AddRectFilled(
-            brandPosition, ImVec2(brandPosition.x + 3.0f,
-                brandPosition.y + ImGui::GetTextLineHeight()),
-            IM_COL32(210, 145, 73, 255), 1.0f);
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 8.0f);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImVec4(0.91f, 0.92f, 0.93f, 1.0f), "GAME ENGINE");
-        ImGui::SameLine();
-        ImGui::TextDisabled("/");
-        ImGui::SameLine();
-        ImGui::Text("%s", m_scene.GetName().c_str());
-        if (sceneDirty) {
-            ImGui::SameLine();
-            ImGui::TextColored(ImVec4(0.91f, 0.59f, 0.27f, 1.0f), "*");
-        }
-        const std::string projectName = projectRoot.filename().string();
-        ImGui::SameLine();
-        ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX() + 8.0f,
-            ImGui::GetWindowWidth() - 210.0f));
-        ImGui::TextDisabled("PROJECT");
-        ImGui::SameLine();
+            ImGui::GetCursorScreenPos(),
+            ImVec2(ImGui::GetWindowWidth(), 4.0f),
+            kElectricBlue,
+            0.0f);
+        ImGui::SetCursorPosY(8.0f);
+        ImGui::TextColored(kPrimaryText, "GAME ENGINE");
+        ImGui::SameLine(ImGui::GetWindowWidth() - 200.0f);
+        ImGui::PushStyleColor(ImGuiCol_Text, kSecondaryText);
         ImGui::Text("%s", projectName.c_str());
+        ImGui::PopStyleColor();
         ImGui::EndChild();
 
-        ImGui::BeginChild("Toolbar", ImVec2(0, 43), true);
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.36f, 0.24f, 0.13f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.47f, 0.31f, 0.16f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.57f, 0.37f, 0.18f, 1.0f));
-        if (ImGui::Button(sceneDirty ? "Save *" : "Save", ImVec2(76, 0))) {
+        // --- Premium Toolbar with Glass-like Panel ---
+
+        ImGui::BeginChild("Toolbar", ImVec2(0, 48), true);
+
+        // Toolbar background with glass effect
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, kSecondaryBackground);
+
+        // Left section: File actions
+        // Save button with glass effect
+        ImGui::PushStyleColor(ImGuiCol_Button, kSecondaryBackground);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kElectricBlue);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, kSapphireBlue);
+        if (ImGui::Button("##Save", ImVec2(60.0f, 28.0f))) {
             saveScene(m_sceneFilePath.empty() ? DefaultScenePath : m_sceneFilePath);
         }
         ImGui::PopStyleColor(3);
-        ImGui::SameLine();
-        ImGui::BeginDisabled();
-        ImGui::Button("Undo", ImVec2(54, 0));
-        ImGui::SameLine();
-        ImGui::Button("Redo", ImVec2(54, 0));
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::TextDisabled("  |  ");
-        ImGui::SameLine();
-        const auto drawSelectButton = [&]() {
-            const bool active = selectMode;
-            if (active) {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
-                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_CheckMark]);
+
+        // Save tooltip
+        ImGui::SetTooltip("Save Scene (Ctrl+S)");
+
+        // Scene path display
+        ImGui::SameLine(0.0f, 8.0f);
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, kMatteBlack);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kSecondaryBackground);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, kElectricBlue);
+        ImGui::SetNextItemWidth(200.0f);
+        ImGui::InputText("##ScenePath", openPath, sizeof(openPath),
+            ImGuiInputTextFlags_ReadOnly);
+        ImGui::PopStyleColor(3);
+
+        // --- Center Section: Object Creation ---
+
+        ImGui::SameLine(0.0f, 16.0f);
+
+        // Add Object button with premium styling
+        ImGui::PushStyleColor(ImGuiCol_Button, kSecondaryBackground);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kElectricBlue);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, kSapphireBlue);
+        if (ImGui::Button("+##AddObject", ImVec2(32.0f, 32.0f))) {
+            ImGui::OpenPopup("AddObjectMenu");
+        }
+        ImGui::PopStyleColor(3);
+
+        // Tooltip for add button
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("Add Empty Object");
+        }
+
+        if (ImGui::BeginPopup("AddObjectMenu")) {
+            ImGui::PushStyleColor(ImGuiCol_PopupBg, kSecondaryBackground);
+            ImGui::PushStyleColor(ImGuiCol_MenuItemBg, kPanelBackground);
+            ImGui::PushStyleColor(ImGuiCol_MenuItemBgHovered, kSecondaryBackground);
+            ImGui::PushStyleColor(ImGuiCol_MenuItemBgActive, kElectricBlue);
+            ImGui::PushStyleColor(ImGuiCol_Text, kPrimaryText);
+
+            if (ImGui::MenuItem("Empty Object")) {
+                GameObject& object = m_scene.CreateObject(ObjectType::Empty, "Empty Object");
+                m_selectedObjectId = object.id;
+                sceneDirty = true;
             }
-            if (ImGui::Button("Select", ImVec2(72, 0))) selectMode = true;
-            if (active) ImGui::PopStyleColor(2);
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Select objects (Q)");
-        };
-        drawSelectButton();
-        ImGui::SameLine(0.0f, 3.0f);
-        const auto drawToolButton = [&](const char* label, GizmoMode mode) {
-            const bool active = !selectMode && gizmoMode == mode;
-            if (active) {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
-                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_CheckMark]);
+            if (ImGui::MenuItem("Cube")) {
+                GameObject& object = m_scene.CreateObject(ObjectType::Cube, "Cube");
+                m_selectedObjectId = object.id;
+                sceneDirty = true;
             }
-            if (ImGui::Button(label, ImVec2(72, 0))) {
-                gizmoMode = mode;
-                selectMode = false;
+            if (ImGui::MenuItem("Sphere")) {
+                GameObject& object = m_scene.CreateObject(ObjectType::Sphere, "Sphere");
+                m_selectedObjectId = object.id;
+                sceneDirty = true;
             }
-            if (active) ImGui::PopStyleColor(2);
-            if (ImGui::IsItemHovered()) {
-                const char* shortcut = mode == GizmoMode::Translate ? "Drag axis to move" :
-                    mode == GizmoMode::Rotate ? "E  /  Drag ring to rotate" : "R  /  Drag axis to scale";
-                ImGui::SetTooltip("%s", shortcut);
+            if (ImGui::MenuItem("Plane")) {
+                GameObject& object = m_scene.CreateObject(ObjectType::Plane, "Plane");
+                m_selectedObjectId = object.id;
+                sceneDirty = true;
             }
-        };
-        drawToolButton("Move", GizmoMode::Translate);
-        ImGui::SameLine(0.0f, 3.0f);
-        drawToolButton("Rotate", GizmoMode::Rotate);
-        ImGui::SameLine(0.0f, 3.0f);
-        drawToolButton("Scale", GizmoMode::Scale);
-        ImGui::SameLine(0.0f, 6.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6.0f, 5.0f));
-        ImGui::Checkbox("Grid", &gridSnapping);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Snap translation to 1-unit increments");
-        ImGui::SameLine(0.0f, 4.0f);
-        ImGui::Checkbox("Angle", &rotationSnapping);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Snap rotation to 15-degree increments");
-        ImGui::PopStyleVar();
-        ImGui::SameLine();
-        ImGui::TextDisabled("  |");
-        ImGui::SameLine();
-        const float playControlsWidth = 220.0f;
-        ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX() + 8.0f,
-            ImGui::GetWindowWidth() - playControlsWidth));
+            if (ImGui::MenuItem("Camera")) {
+                GameObject& object = m_scene.CreateObject(ObjectType::Empty, "Camera");
+                object.hasCamera = true;
+                m_selectedObjectId = object.id;
+                sceneDirty = true;
+            }
+
+            ImGui::PopStyleColor(6);
+            ImGui::EndPopup();
+        }
+
+        // --- Right Section: Play Controls ---
+
+        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 180.0f);
+
+        // Play/Pause/Stop with premium styling
+        ImGui::PushStyleColor(ImGuiCol_Button, kSecondaryBackground);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kElectricBlue);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, kSapphireBlue);
+
+        float playBtnW = 56.0f;
+        float pauseBtnW = 64.0f;
+        float stopBtnW = 52.0f;
+
         if (!isPlaying) {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.13f, 0.35f, 0.23f, 1.0f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.18f, 0.46f, 0.30f, 1.0f));
-            if (ImGui::Button("Play", ImVec2(62, 0))) startPlayMode();
-            ImGui::PopStyleColor(2);
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (80.0f - playBtnW) * 0.5f);
+            if (ImGui::Button("Play", ImVec2(playBtnW, 26.0f))) startPlayMode();
         } else {
-            if (ImGui::Button(isPaused ? "Resume" : "Pause", ImVec2(70, 0))) {
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (80.0f - pauseBtnW) * 0.5f);
+            if (ImGui::Button(isPaused ? "Resume" : "Pause", ImVec2(pauseBtnW, 26.0f))) {
                 isPaused = !isPaused;
                 status = isPaused ? "Play mode paused" : "Play mode resumed";
             }
-            ImGui::SameLine();
-            if (ImGui::Button("Stop", ImVec2(62, 0))) stopPlayMode();
+            ImGui::SameLine(0.0f, 4.0f);
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (80.0f - stopBtnW) * 0.5f);
+            if (ImGui::Button("Stop", ImVec2(stopBtnW, 26.0f))) stopPlayMode();
         }
-        ImGui::BeginDisabled(!isPlaying);
-        if (isPlaying) {
-            ImGui::SameLine();
-            ImGui::TextColored(isPaused ? ImVec4(0.91f, 0.59f, 0.27f, 1.0f) :
-                ImVec4(0.40f, 0.78f, 0.53f, 1.0f), isPaused ? "PAUSED" : "PLAYING");
-        }
-        ImGui::EndDisabled();
+
+        ImGui::PopStyleColor(3);
+
+        // Status label
+        ImGui::SameLine(0.0f, 8.0f);
+        ImGui::PushStyleColor(ImGuiCol_Text, kSecondaryText);
+        ImGui::TextDisabled("%s", status.c_str());
+        ImGui::PopStyleColor();
+
+        // --- Toolbar Right: Tools and Settings ---
+
+        ImGui::SameLine(0.0f, 20.0f);
+
+        // Grid snapping checkbox with premium style
+        ImGui::PushStyleColor(ImGuiCol_CheckMark, kElectricBlue);
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, kMatteBlack);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kSecondaryBackground);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, kElectricBlue);
+        ImGui::Checkbox("Grid", &gridSnapping);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Snap translation to 1-unit increments");
+        ImGui::PopStyleColor(4);
+
+        ImGui::SameLine(0.0f, 12.0f);
+
+        // Angle snapping checkbox
+        ImGui::PushStyleColor(ImGuiCol_CheckMark, kElectricBlue);
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, kMatteBlack);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kSecondaryBackground);
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, kElectricBlue);
+        ImGui::Checkbox("Angle", &rotationSnapping);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Snap rotation to 15-degree increments");
+        ImGui::PopStyleColor(4);
+
+        ImGui::SameLine(0.0f, 24.0f);
+
+        // Perspective/Orthographic toggle
+        ImGui::PushStyleColor(ImGuiCol_Button, kSecondaryBackground);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kElectricBlue);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, kSapphireBlue);
+        if (ImGui::Button("Persp", ImVec2(50.0f, 22.0f))) {}
+        ImGui::PopStyleColor(3);
+
+        ImGui::SameLine(0.0f, 6.0f);
+
+        // Wireframe toggle
+        ImGui::PushStyleColor(ImGuiCol_Button, kSecondaryBackground);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kElectricBlue);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, kSapphireBlue);
+        if (ImGui::Button("Wire", ImVec2(44.0f, 22.0f))) {}
+        ImGui::PopStyleColor(3);
+
         ImGui::EndChild();
+        ImGui::PopStyleColor();  // Pop ChildBg
+
+        // --- Editor UI -------------------------------------------------------
+        m_editor.Draw();
 
         // --- Split workspace ------------------------------------------------
         const ImVec2 available = ImGui::GetContentRegionAvail();
@@ -2390,81 +2615,63 @@ void Application::Run() {
         }
         ImGui::EndChild();
 
+        // --- Premium Professional Details Inspector ---
+
         if (showInspector) {
-        ImGui::SameLine(0.0f, 0.0f);
-        EditorUI::DrawSplitter("Inspector splitter", true, &inspectorWidth,
-            230.0f, inspectorMaxWidth, splitterWidth);
-        ImGui::SameLine(0.0f, 0.0f);
-        ImGui::BeginChild("Details", ImVec2(rightWidth, workHeight), true);
-        DrawPanelHeading("INSPECTOR");
-        ImGui::Separator();
-        GameObject* selectedObject = m_scene.FindObject(m_selectedObjectId);
-        if (selectedObject == nullptr) {
-            ImGui::Spacing();
-            ImGui::TextDisabled("No object selected");
-            ImGui::TextWrapped("Choose an object in the Outliner or click one in the scene view.");
-        } else {
-            ImGui::TextColored(ImVec4(0.91f, 0.92f, 0.93f, 1.0f),
-                "%s", selectedObject->name.c_str());
+            // Inspector header with accent bar
+            ImGui::PushStyleColor(ImGuiCol_ChildBg, kSecondaryBackground);
+            ImGui::BeginChild("InspectorHeader", ImVec2(rightWidth, 32), true);
+            ImGui::GetWindowDrawList()->AddRectFilled(
+                ImGui::GetCursorScreenPos(),
+                ImVec2(ImGui::GetWindowWidth(), 3.0f),
+                kElectricBlue,
+                0.0f);
+            ImGui::SetCursorPosY(6.0f);
+            ImGui::TextColored(kPrimaryText, "Inspector");
+            ImGui::SameLine(rightWidth - 120.0f);
+            ImGui::PushStyleColor(ImGuiCol_Text, kSecondaryText);
+            if (selectedObject != nullptr) {
+                ImGui::Text("%s", selectedObject->name.c_str());
+            }
+            ImGui::PopStyleColor();
+            ImGui::EndChild();
+
+            // Inspector content with splitter
+            ImGui::SameLine(0.0f, 0.0f);
+            EditorUI::DrawSplitter("Inspector splitter", true, &inspectorWidth,
+                260.0f, inspectorMaxWidth, splitterWidth);
+            ImGui::SameLine(0.0f, 0.0f);
+
+            // Main inspector child
+            ImGui::BeginChild("Details", ImVec2(rightWidth - inspectorWidth, workHeight - 32), true);
+
+            GameObject* selectedObject = m_scene.FindObject(m_selectedObjectId);
+            if (selectedObject == nullptr) {
+                ImGui::Spacing();
+                ImGui::TextDisabled("No object selected");
+                ImGui::TextWrapped("Choose an object in the Outliner or click one in the scene view.");
+                ImGui::EndChild();
+                ImGui::PopStyleColor();
+                return;
+            }
+
+            // Object name at top
+            ImGui::TextColored(kPrimaryText, "%s", selectedObject->name.c_str());
             ImGui::TextDisabled("OBJECT  /  %s", ObjectTypeName(selectedObject->type));
-            ImGui::Spacing();
-            static char nameBuffer[128] = {};
-            static std::uint64_t nameBufferObjectId = 0;
-            if (nameBufferObjectId != selectedObject->id) {
-                std::snprintf(nameBuffer, sizeof(nameBuffer), "%s", selectedObject->name.c_str());
-                nameBufferObjectId = selectedObject->id;
-            }
-            ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::InputTextWithHint("##ObjectName", "Object name", nameBuffer, IM_ARRAYSIZE(nameBuffer))) {
-                selectedObject->name = nameBuffer;
-                sceneDirty = true;
-            }
-
-            const char* typeNames[] = {"Empty", "Cube", "Sphere", "Plane"};
-            int typeIndex = static_cast<int>(selectedObject->type);
-            ImGui::SetNextItemWidth(-1.0f);
-            if (ImGui::Combo("Type", &typeIndex, typeNames, IM_ARRAYSIZE(typeNames))) {
-                selectedObject->type = static_cast<ObjectType>(typeIndex);
-                if (selectedObject->type != ObjectType::Empty && !selectedObject->hasMeshRenderer) {
-                    selectedObject->hasMeshRenderer = true;
-                }
-                sceneDirty = true;
-            }
-
             ImGui::Separator();
-            DrawPanelHeading("TRANSFORM");
-            ImGui::Spacing();
-            sceneDirty |= DrawVector3Control("Position", selectedObject->transform.position, 0.1f);
-            sceneDirty |= DrawVector3Control("Rotation", selectedObject->transform.rotation, 1.0f);
-            sceneDirty |= DrawVector3Control("Scale", selectedObject->transform.scale, 0.1f);
 
-            ImGui::Separator();
-            if (ImGui::Button("Add Component", ImVec2(-1, 0))) {
-                ImGui::OpenPopup("Add Component");
-            }
-            if (ImGui::BeginPopup("Add Component")) {
-                if (!selectedObject->hasMeshRenderer && ImGui::MenuItem("Mesh Renderer")) {
-                    selectedObject->hasMeshRenderer = true;
-                    sceneDirty = true;
-                }
-                if (!selectedObject->hasCamera && ImGui::MenuItem("Camera")) {
-                    selectedObject->hasCamera = true;
-                    sceneDirty = true;
-                }
-                if (!selectedObject->hasLight && ImGui::MenuItem("Light")) {
-                    selectedObject->hasLight = true;
-                    sceneDirty = true;
-                }
-                if (!selectedObject->hasRigidBody && ImGui::MenuItem("Rigid Body")) {
-                    selectedObject->hasRigidBody = true;
-                    sceneDirty = true;
-                }
-                if (!selectedObject->hasCollider && ImGui::MenuItem("Collider")) {
-                    selectedObject->hasCollider = true;
-                    sceneDirty = true;
-                }
-                ImGui::EndPopup();
-            }
+            // Transform section with premium controls
+            DrawTransformSection(selectedObject);
+
+            // Component section
+            DrawComponentSection(selectedObject);
+
+            // Tag and layer section
+            DrawTagLayerSection(selectedObject);
+
+            ImGui::EndChild();
+            ImGui::PopStyleColor();
+        }
 
             if (selectedObject->hasMeshRenderer) {
                 const bool open = ImGui::CollapsingHeader("Mesh Renderer", ImGuiTreeNodeFlags_DefaultOpen);
@@ -2662,6 +2869,148 @@ void Application::Run() {
             }
 
             ImGui::Separator();
+
+            // Draw property groups in expandable sections
+            DrawPropertyGroup("Transform", [&]() {
+                sceneDirty |= DrawVector3Control("Position", selectedObject->transform.position, 0.1f);
+                sceneDirty |= DrawVector3Control("Rotation", selectedObject->transform.rotation, 1.0f);
+                sceneDirty |= DrawVector3Control("Scale", selectedObject->transform.scale, 0.1f);
+            });
+
+            DrawPropertyGroup("Component", [&]() {
+                // Add Component button
+                if (ImGui::Button("Add Component", ImVec2(-1, 0))) {
+                    ImGui::OpenPopup("Add Component");
+                }
+                if (ImGui::BeginPopup("Add Component")) {
+                    if (!selectedObject->hasMeshRenderer && ImGui::MenuItem("Mesh Renderer")) {
+                        selectedObject->hasMeshRenderer = true;
+                        sceneDirty = true;
+                    }
+                    if (!selectedObject->hasCamera && ImGui::MenuItem("Camera")) {
+                        selectedObject->hasCamera = true;
+                        sceneDirty = true;
+                    }
+                    if (!selectedObject->hasLight && ImGui::MenuItem("Light")) {
+                        selectedObject->hasLight = true;
+                        sceneDirty = true;
+                    }
+                    if (!selectedObject->hasRigidBody && ImGui::MenuItem("Rigid Body")) {
+                        selectedObject->hasRigidBody = true;
+                        sceneDirty = true;
+                    }
+                    if (!selectedObject->hasCollider && ImGui::MenuItem("Collider")) {
+                        selectedObject->hasCollider = true;
+                        sceneDirty = true;
+                    }
+                    ImGui::EndPopup();
+                }
+
+                if (selectedObject->hasMeshRenderer) {
+                    DrawPropertyGroup("Mesh Renderer", [&]() {
+                        // Material selection
+                        const char* materialNames[] = {"Standard", "PBR", "Unlit"};
+                        int matIndex = 0; // placeholder
+                        ImGui::Combo("Material", &matIndex, materialNames, IM_ARRAYSIZE(materialNames));
+
+                        // Map inputs
+                        if (ImGui::Button("##MapsButton")) {
+                            ImGui::OpenPopup("MapsPopup");
+                        }
+                        if (ImGui::BeginPopup("MapsPopup")) {
+                            if (ImGui::MenuItem("Albedo Map")) {}
+                            if (ImGui::MenuItem("Normal Map")) {}
+                            if (ImGui::MenuItem("Roughness Map")) {}
+                            if (ImGui::MenuItem("Metallic Map")) {}
+                            ImGui::EndPopup();
+                        }
+
+                        // Basic material settings
+                        sceneDirty |= ImGui::Checkbox("Enabled", &selectedObject->meshRenderer.enabled);
+                        sceneDirty |= DrawColorControl("Emissive Color", selectedObject->meshRenderer.emissiveColor);
+                        sceneDirty |= DragFloatControl("Roughness", selectedObject->meshRenderer.roughness, 0.05f, 0.0f, 1.0f);
+                        sceneDirty |= DragFloatControl("Metallic", selectedObject->meshRenderer.metallic, 0.05f, 0.0f, 1.0f);
+                    });
+                }
+
+                if (selectedObject->hasCamera) {
+                    DrawPropertyGroup("Camera", [&]() {
+                        sceneDirty |= ImGui::Checkbox("Enabled##Camera", &selectedObject->camera.enabled);
+                        bool primary = selectedObject->camera.primary;
+                        if (ImGui::Checkbox("Primary camera", &primary)) {
+                            selectedObject->camera.primary = primary;
+                            if (primary) {
+                                for (const GameObject& object : m_scene.GetObjects()) {
+                                    if (object.id != selectedObject->id && object.hasCamera) {
+                                        m_scene.FindObject(object.id)->camera.primary = false;
+                                    }
+                                }
+                            }
+                            sceneDirty = true;
+                        }
+                        sceneDirty |= DragFloatControl("Field of view", selectedObject->camera.fieldOfView, 0.5f, 1.0f, 179.0f, "%.1f deg");
+                        sceneDirty |= DragFloatControl("Near clip", selectedObject->camera.nearClip, 0.01f, 0.01f, 100.0f, "%.2f");
+                        sceneDirty |= DragFloatControl("Far clip", selectedObject->camera.farClip, 1.0f, 0.02f, 100000.0f, "%.1f");
+                    });
+                }
+
+                if (selectedObject->hasLight) {
+                    DrawPropertyGroup("Light", [&]() {
+                        sceneDirty |= ImGui::Checkbox("Enabled##Light", &selectedObject->light.enabled);
+                        const char* lightTypes[] = {"Directional", "Point", "Spot"};
+                        int lightType = static_cast<int>(selectedObject->light.type);
+                        if (ImGui::Combo("Light type", &lightType, lightTypes, IM_ARRAYSIZE(lightTypes))) {
+                            selectedObject->light.type = static_cast<LightType>(lightType);
+                            sceneDirty = true;
+                        }
+                        sceneDirty |= DrawColorControl("Color", selectedObject->light.color);
+                        sceneDirty |= DragFloatControl("Intensity", selectedObject->light.intensity, 0.05f, 0.0f, 100000.0f, "%.2f");
+                        if (selectedObject->light.type != LightType::Directional) {
+                            sceneDirty |= DragFloatControl("Range", selectedObject->light.range, 0.1f, 0.01f, 100000.0f, "%.2f");
+                        }
+                        if (selectedObject->light.type == LightType::Spot) {
+                            sceneDirty |= DragFloatControl("Inner cone", selectedObject->light.innerConeAngle, 0.5f, 0.0f, 89.0f, "%.1f deg");
+                            sceneDirty |= DragFloatControl("Outer cone", selectedObject->light.outerConeAngle, 0.5f, 1.0f, 90.0f, "%.1f deg");
+                        }
+                    });
+                }
+
+                if (selectedObject->hasRigidBody) {
+                    DrawPropertyGroup("Rigid Body", [&]() {
+                        sceneDirty |= ImGui::Checkbox("Enabled##RigidBody", &selectedObject->rigidBody.enabled);
+                        sceneDirty |= ImGui::Checkbox("Kinematic", &selectedObject->rigidBody.kinematic);
+                        if (!selectedObject->rigidBody.kinematic)
+                            sceneDirty |= ImGui::Checkbox("Use gravity", &selectedObject->rigidBody.useGravity);
+                        sceneDirty |= DragFloatControl("Mass", selectedObject->rigidBody.mass, 0.05f, 0.01f, 100000.0f, "%.2f");
+                        sceneDirty |= DragFloatControl("Linear damping", selectedObject->rigidBody.linearDamping, 0.01f, 0.0f, 1000.0f, "%.3f");
+                        sceneDirty |= DragFloatControl("Angular damping", selectedObject->rigidBody.angularDamping, 0.01f, 0.0f, 1000.0f, "%.3f");
+                    });
+                }
+
+                if (selectedObject->hasCollider) {
+                    DrawPropertyGroup("Collider", [&]() {
+                        sceneDirty |= ImGui::Checkbox("Enabled##Collider", &selectedObject->collider.enabled);
+                        const char* colliderShapes[] = {"Box", "Sphere", "Capsule"};
+                        int colliderShape = static_cast<int>(selectedObject->collider.shape);
+                        if (ImGui::Combo("Shape", &colliderShape, colliderShapes, IM_ARRAYSIZE(colliderShapes))) {
+                            selectedObject->collider.shape = static_cast<ColliderShape>(colliderShape);
+                            sceneDirty = true;
+                        }
+                        sceneDirty |= DrawVector3Control("Center", selectedObject->collider.center, 0.05f);
+                        if (selectedObject->collider.shape == ColliderShape::Box) {
+                            sceneDirty |= DrawVector3Control("Size", selectedObject->collider.size, 0.05f);
+                        } else {
+                            sceneDirty |= DragFloatControl("Radius", selectedObject->collider.radius, 0.05f, 0.01f, 10000.0f, "%.2f");
+                            if (selectedObject->collider.shape == ColliderShape::Capsule) {
+                                sceneDirty |= DragFloatControl("Height", selectedObject->collider.height, 0.05f, 0.02f, 10000.0f, "%.2f");
+                            }
+                        }
+                        sceneDirty |= ImGui::Checkbox("Is trigger", &selectedObject->collider.isTrigger);
+                    });
+                }
+            });
+
+            ImGui::Separator();
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.24f, 0.12f, 0.12f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.38f, 0.15f, 0.15f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.48f, 0.18f, 0.18f, 1.0f));
@@ -2674,12 +3023,131 @@ void Application::Run() {
             }
             ImGui::PopStyleColor(3);
         }
-        ImGui::EndChild();
-        }
+
+        // Draw an expandable property group with header and body
+        auto DrawPropertyGroup = [&](const char* title, std::function<void()> bodyFn) {
+            // Header
+            ImGui::PushStyleColor(ImGuiCol_Header, kSecondaryBackground);
+            ImGui::PushStyleColor(ImGuiCol_HeaderHovered, kElectricBlue);
+            ImGui::PushStyleColor(ImGuiCol_HeaderActive, kSapphireBlue);
+            
+            bool open = ImGui::TreeNodeEx(title, ImGuiTreeNodeFlags_Framed | ImGuiTreeNodeFlags_SpanAvailWidth);
+            
+            if (open) {
+                bodyFn();
+                ImGui::TreePop();
+            }
+            
+            ImGui::PopStyleColor(3);
+            return open;
+        };
+
+        // Draw vector 3 control with premium styling
+        auto DrawVector3Control = [&](const char* label, glm::vec3& values, float speed) -> bool {
+            ImGui::PushStyleColor(ImGuiCol_FrameBg, kMatteBlack);
+            ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kSecondaryBackground);
+            ImGui::PushStyleColor(ImGuiCol_FrameBgActive, kElectricBlue);
+            ImGui::PushStyleColor(ImGuiCol_Text, kPrimaryText);
+            
+            ImGui::SetNextItemWidth(-1.0f);
+            bool changed = false;
+            
+            // Use dummy identifier based on label
+            if (ImGui::DragFloat3(label, &values.x, speed)) {
+                changed = true;
+            }
+            
+            ImGui::PopStyleColor(4);
+            return changed;
+        };
+
+        // Draw color control with premium styling
+        auto DrawColorControl = [&](const char* label, glm::vec3& color) -> bool {
+            ImGui::PushStyleColor(ImGuiCol_FrameBg, kMatteBlack);
+            ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kSecondaryBackground);
+            ImGui::PushStyleColor(ImGuiCol_FrameBgActive, kElectricBlue);
+            ImGui::PushStyleColor(ImGuiCol_Text, kPrimaryText);
+            
+            ImGui::SetNextItemWidth(-1.0f);
+            bool changed = false;
+            
+            if (ImGui::ColorEdit3(label, &color.x)) {
+                changed = true;
+            }
+            
+            ImGui::PopStyleColor(4);
+            return changed;
+        };
+
+        // Draw drag float control with premium styling
+        auto DragFloatControl = [&](const char* label, float& value, float speed, float minVal, float maxVal, const char* format) -> bool {
+            ImGui::PushStyleColor(ImGuiCol_FrameBg, kMatteBlack);
+            ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, kSecondaryBackground);
+            ImGui::PushStyleColor(ImGuiCol_FrameBgActive, kElectricBlue);
+            ImGui::PushStyleColor(ImGuiCol_Text, kPrimaryText);
+            
+            ImGui::SetNextItemWidth(-1.0f);
+            bool changed = false;
+            
+            if (ImGui::DragFloat(label, &value, speed, minVal, maxVal, format)) {
+                changed = true;
+            }
+            
+            ImGui::PopStyleColor(4);
+            return changed;
+        };
 
         if (showBottomPanel) {
-            EditorUI::DrawSplitter("Bottom panel splitter", false, &bottomHeight,
-                155.0f, bottomMaxHeight);
+            // Bottom workspace panel
+            ImGui::PushStyleColor(ImGuiCol_ChildBg, kSecondaryBackground);
+            ImGui::BeginChild("BottomWorkspace", ImVec2(0, bottomHeight), true);
+            
+            // Left side: Status and info
+            ImGui::SetCursorPosX(8.0f);
+            ImGui::TextColored(kPrimaryText, "Status: Ready");
+            ImGui::SameLine();
+            ImGui::PushStyleColor(ImGuiCol_Text, kSecondaryText);
+            ImGui::Text("(0 objects)");
+            ImGui::PopStyleColor();
+            
+            // Scene info
+            ImGui::SetCursorPosY(28.0f);
+            ImGui::TextColored(ImVec4(0.6f, 0.8f, 0.9f, 1.0f), "Scene: %d objects, %d lights",
+                (int)m_app.GetScene().GetObjects().size(),
+                (int)std::count_if(m_app.GetScene().GetObjects().begin(), m_app.GetScene().GetObjects().end(),
+                    [](const GameObject& o) { return o.hasLight; }));
+            
+            // Right side: Quick actions
+            ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 200.0f - 8.0f);
+            ImGui::PushStyleColor(ImGuiCol_Button, kSecondaryBackground);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kElectricBlue);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, kSapphireBlue);
+            
+            if (ImGui::Button("Play##BottomAction", ImVec2(80, 24))) {
+                m_app.SetPlayMode(true);
+            }
+            ImGui::SameLine(0.0f, 4.0f);
+            if (ImGui::Button("Stop##BottomAction", ImVec2(80, 24))) {
+                m_app.SetPlayMode(false);
+            }
+            ImGui::SameLine(0.0f, 4.0f);
+            if (ImGui::Button("Step##BottomAction", ImVec2(80, 24))) {
+                m_app.StepSimulation();
+            }
+            
+            ImGui::PopStyleColor(3);
+            
+            // Play mode indicator
+            if (m_app.IsPlaying()) {
+                ImGui::SameLine(ImGui::GetWindowWidth() - 200.0f);
+                ImGui::PushStyleColor(ImGuiCol_Button, kEmeraldGreen);
+                ImGui::PushStyleColor(ImGuiCol_Text, kMainBackground);
+                ImGui::Button("Playing", ImVec2(60, 24));
+                ImGui::PopStyleColor(2);
+            }
+            
+            ImGui::EndChild();
+            ImGui::PopStyleColor();
         }
 
         if (pendingScriptEditorOpen) pendingScriptEditorOpen = false;
@@ -3154,51 +3622,53 @@ void Application::Run() {
             refreshBrowser = false;
         }
 
-        if (showBottomPanel) {
-        ImGui::BeginChild("ContentBrowser", ImVec2(0, browserHeight - 30.0f), true);
-        ImGui::BeginChild("BottomPanelTabs", ImVec2(0.0f, 27.0f), false);
-        const char* bottomTabNames[] = {"Content Browser", "Console", "Output Log", "Problems"};
-        for (int tab = 0; tab < IM_ARRAYSIZE(bottomTabNames); ++tab) {
-            if (tab > 0) ImGui::SameLine(0.0f, 3.0f);
-            if (ImGui::Selectable(bottomTabNames[tab], bottomTab == tab,
-                    ImGuiSelectableFlags_None, ImVec2(112.0f, 24.0f))) {
-                bottomTab = tab;
-            }
-        }
-        ImGui::EndChild();
-        if (bottomTab == 0) {
-        DrawPanelHeading("PROJECT");
-        ImGui::SameLine();
-        if (ImGui::SmallButton("<") && browserHistoryIndex > 0) {
-            --browserHistoryIndex;
-            navigateBrowserTo(browserHistory[browserHistoryIndex], false);
-        }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Back");
-        ImGui::SameLine(0.0f, 2.0f);
-        if (ImGui::SmallButton(">") && browserHistoryIndex + 1 < browserHistory.size()) {
-            ++browserHistoryIndex;
-            navigateBrowserTo(browserHistory[browserHistoryIndex], false);
-        }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Forward");
-        ImGui::SameLine(0.0f, 2.0f);
-        if (ImGui::SmallButton("Up") && browserDirectory != projectRoot) {
-            navigateBrowserTo(browserDirectory.parent_path(), true);
-        }
-        ImGui::SameLine();
-        ImGui::TextDisabled("%s", browserDirectory.lexically_relative(projectRoot).empty()
-            ? "Project" : browserDirectory.lexically_relative(projectRoot).string().c_str());
-        ImGui::SameLine();
-        if (ImGui::SmallButton(assetGridView ? "List" : "Grid")) assetGridView = !assetGridView;
-        ImGui::SameLine(0.0f, 2.0f);
-        if (ImGui::SmallButton("Import...")) {
-            importPath[0] = '\0';
-            ImGui::OpenPopup("Import Asset");
-        }
-        ImGui::SameLine(0.0f, 2.0f);
-        if (ImGui::SmallButton("+ Lua Script")) createLuaScript(0, {});
-        ImGui::SameLine(0.0f, 2.0f);
-        if (IconSmallButton("##RefreshBrowser", Icon::Refresh)) refreshBrowser = true;
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Refresh");
+        // Bottom workspace panel redesigned in Phase 2 - old Content Browser disabled
+        // if (showBottomPanel) {
+        // ImGui::BeginChild("ContentBrowser", ImVec2(0, browserHeight - 30.0f), true);
+        // ImGui::BeginChild("BottomPanelTabs", ImVec2(0.0f, 27.0f), false);
+        // const char* bottomTabNames[] = {"Content Browser", "Console", "Output Log", "Problems"};
+        // for (int tab = 0; tab < IM_ARRAYSIZE(bottomTabNames); ++tab) {
+        //     if (tab > 0) ImGui::SameLine(0.0f, 3.0f);
+        //     if (ImGui::Selectable(bottomTabNames[tab], bottomTab == tab,
+        //             ImGuiSelectableFlags_None, ImVec2(112.0f, 24.0f))) {
+        //         bottomTab = tab;
+        //     }
+        // }
+        // ImGui::EndChild();
+        // if (bottomTab == 0) {
+        // DrawPanelHeading("PROJECT");
+        // ImGui::SameLine();
+        // if (ImGui::SmallButton("<") && browserHistoryIndex > 0) {
+        //     --browserHistoryIndex;
+        //     navigateBrowserTo(browserHistory[browserHistoryIndex], false);
+        // }
+        // if (ImGui::IsItemHovered()) ImGui::SetTooltip("Back");
+        // ImGui::SameLine(0.0f, 2.0f);
+        // if (ImGui::SmallButton(">") && browserHistoryIndex + 1 < browserHistory.size()) {
+        //     ++browserHistoryIndex;
+        //     navigateBrowserTo(browserHistory[browserHistoryIndex], false);
+        // }
+        // if (ImGui::IsItemHovered()) ImGui::SetTooltip("Forward");
+        // ImGui::SameLine(0.0f, 2.0f);
+        // if (ImGui::SmallButton("Up") && browserDirectory != projectRoot) {
+        //     navigateBrowserTo(browserDirectory.parent_path(), true);
+        // }
+        // ImGui::SameLine();
+        // ImGui::TextDisabled("%s", browserDirectory.lexically_relative(projectRoot).empty()
+        //     ? "Project" : browserDirectory.lexically_relative(projectRoot).string().c_str());
+        // ImGui::SameLine();
+        // if (ImGui::SmallButton(assetGridView ? "List" : "Grid")) assetGridView = !assetGridView;
+        // ImGui::SameLine(0.0f, 2.0f);
+        // if (ImGui::SmallButton("Import...")) {
+        //     importPath[0] = '\0';
+        //     ImGui::OpenPopup("Import Asset");
+        // }
+        // ImGui::SameLine(0.0f, 2.0f);
+        // if (ImGui::SmallButton("+ Lua Script")) createLuaScript(0, {});
+        // ImGui::SameLine(0.0f, 2.0f);
+        // if (IconSmallButton("##RefreshBrowser", Icon::Refresh)) refreshBrowser = true;
+        // if (ImGui::IsItemHovered()) ImGui::SetTooltip("Refresh");
+        // }
         ImGui::SameLine();
         if (ImGui::SmallButton("+ Folder")) {
             newFolderName[0] = '\0';
