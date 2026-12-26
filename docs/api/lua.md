@@ -98,6 +98,30 @@ print(...)
 
 Writes tab-separated values to Console and Output Log.
 
+## `vector4`
+
+```lua
+local r, g, b, a = vector4(r, g, b, a)
+```
+
+Creates an RGBA color vector. Each component should be a finite number.
+
+**Returns:** four Lua numbers in R/G/B/A order.
+
+### `vector4(r, g, b, a)`
+
+```lua
+local r, g, b, a = vector4(1.0, 0.5, 0.0, 1.0)
+```
+
+Sets red, green, blue, and alpha components.
+
+### `vector4(r, g, b, a)`
+
+```lua
+local r, g, b, a = vector4(0.5, 0.5, 0.5, 0.8)
+```
+
 ## Lifecycle
 
 These functions are script callbacks, not exported globals:

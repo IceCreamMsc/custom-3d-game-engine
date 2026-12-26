@@ -162,7 +162,7 @@ std::vector<std::unique_ptr<LuaScriptDocument>>& LuaScriptWorkspace::Documents()
     return m_documents;
 }
 
-const std::vector<std::unique_ptr<LuaScriptDocument>>& LuaScriptWorkspace::Documents() const {.
+const std::vector<std::unique_ptr<LuaScriptDocument>>& LuaScriptWorkspace::Documents() const {
     return m_documents;
 }
 

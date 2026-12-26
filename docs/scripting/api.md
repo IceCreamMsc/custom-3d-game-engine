@@ -11,6 +11,8 @@
 | `game.set_rotation(x, y, z)` | three finite numbers | none |
 | `game.get_scale()` | none | `x, y, z` |
 | `game.set_scale(x, y, z)` | three finite numbers | none |
+| `game.NewVector3` | three finite numbers | none |
+
 
 All three arguments must be Lua numbers that convert to finite `float` values.
 
