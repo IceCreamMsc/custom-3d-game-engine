@@ -134,6 +134,21 @@ Returns the ID of the current attached object.
 
 **Returns:** a Lua number (the object's unique ID).
 
+### `object.find_object(id)`
+
+```lua
+local id = object.find_object(42)
+```
+
+Searches the scene for an object by its ID.
+
+**Parameters:**
+| Name | Type | Requirement |
+|---|---|---|
+| `id` | number | - |
+
+**Returns:** a Lua number (the found object's ID), or `nil` if not found.
+
 ### `object.get_object_name()`
 
 ```lua

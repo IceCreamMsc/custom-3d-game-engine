@@ -27,6 +27,81 @@ game.translate(1, 0, 0)
 Every function acts on the object attached to the script instance. Lua cannot
 look up or modify an unrelated object by name or ID.
 
+### `object.find_object()`
+
+```lua
+local id = object.find_object()
+```
+
+Returns the ID of the current attached object.
+
+### `object.find_object(id)`
+
+```lua
+local id = object.find_object(42)
+```
+
+Searches the scene for an object by its ID.
+
+| Lua call | Parameters | Returns |
+|---|---|---|
+| `object.find_object()` | none | `id` |
+| `object.find_object(id)` | object ID | `id` or `nil` |
+
+### `object.get_object_name()`
+
+| Lua call | Parameters | Returns |
+|---|---|---|
+| `object.get_object_name()` | none | `name` |
+
+### `object.set_object_name(name)`
+
+| Lua call | Parameters | Returns |
+|---|---|---|
+| `object.set_object_name("name")` | string | none |
+
+### `object.get_object_type()`
+
+| Lua call | Parameters | Returns |
+|---|---|---|
+| `object.get_object_type()` | none | `type` string |
+
+### `object.set_object_type(type)`
+
+| Lua call | Parameters | Returns |
+|---|---|---|
+| `object.set_object_type("Cube")` | string ("Empty"|"Cube"|"Sphere"|"Plane") | none |
+
+### `object.has_mesh_renderer()`
+
+| Lua call | Parameters | Returns |
+|---|---|---|
+| `object.has_mesh_renderer()` | none | `boolean` |
+
+### `object.has_camera()`
+
+| Lua call | Parameters | Returns |
+|---|---|---|
+| `object.has_camera()` | none | `boolean` |
+
+### `object.has_light()`
+
+| Lua call | Parameters | Returns |
+|---|---|---|
+| `object.has_light()` | none | `boolean` |
+
+### `object.has_rigid_body()`
+
+| Lua call | Parameters | Returns |
+|---|---|---|
+| `object.has_rigid_body()` | none | `boolean` |
+
+### `object.has_collider()`
+
+| Lua call | Parameters | Returns |
+|---|---|---|
+| `object.has_collider()` | none | `boolean` |
+
 ## `input` table
 
 | Lua call | Parameter | Return |
