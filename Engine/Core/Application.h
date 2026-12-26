@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Engine/Scene/Scene.h"
+#include "Engine/EditorUI/EditorUI.h"
 
 #include <cstdint>
 #include <string>
@@ -38,6 +39,7 @@ private:
     std::uint64_t m_selectedObjectId = 0;
     std::string m_sceneFilePath;
     ImFont* m_codeFont = nullptr;
+    EditorUI::Editor m_editor;
 };
 
 }
