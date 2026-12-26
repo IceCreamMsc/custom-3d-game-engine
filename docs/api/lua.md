@@ -98,6 +98,30 @@ print(...)
 
 Writes tab-separated values to Console and Output Log.
 
+## `new_vector3`
+
+```lua
+local x, y, z = new_vector3(x, y, z)
+```
+
+Creates a 3D vector. Useful for positions, rotations, scales, and directions.
+
+### `new_vector3(x, y, z)`
+
+```lua
+local x, y, z = new_vector3(0.0, 0.0, 0.0)
+```
+
+Sets the vector components.
+
+```lua
+local x, y, z = new_vector3(1.0, 0.0, 0.0)
+```
+
+Sets a forward direction vector.
+
+**Returns:** three Lua numbers in X/Y/Z order.
+
 ## `vector4`
 
 ```lua
