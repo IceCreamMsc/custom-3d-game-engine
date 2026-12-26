@@ -70,7 +70,20 @@ private:
     static int WasKeyPressed(lua_State* state);
     static int WasKeyReleased(lua_State* state);
     static int NewVector3(lua_State* state);
+    static int findObject(lua_State* state);
+    static int FindObjectByTag(lua_State* state);
+    static int GetObjectName(lua_State* state);
+    static int SetObjectName(lua_State* state);
+    static int GetObjectType(lua_State* state);
+    static int SetObjectType(lua_State* state);
+    static int HasMeshRenderer(lua_State* state);
+    static int HasCamera(lua_State* state);
+    static int HasLight(lua_State* state);
+    static int HasRigidBody(lua_State* state);
+    static int HasCollider(lua_State* state);
     
+
+
     
     static int Print(lua_State* state);
     static void InstructionLimit(lua_State* state, lua_Debug* debug);

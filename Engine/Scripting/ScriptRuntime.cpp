@@ -294,6 +294,21 @@ int ScriptRuntime::SetScale(lua_State* state) {
     return 0;
 }
 
+int ScriptRuntime::findObject(lua_State* state) {
+    ScriptRuntime* runtime = FromLua(state);
+    if (runtime == nullptr || !lua_isnumber(state, 1)) return luaL_error(state, "game.find_object expects an object ID");
+    std::uint64_t id = static_cast<std::uint64_t>(lua_tointeger(state, 1));
+    GameObject* object = runtime->m_scene.FindObject(id);
+    if (object == nullptr) {
+        lua_pushnil(state);
+        return 1;
+    }
+    lua_pushinteger(state, static_cast<lua_Integer>(object->id));
+    return 1;
+}
+
+
+
 int ScriptRuntime::IsKeyDown(lua_State* state) {
     ScriptRuntime* runtime = FromLua(state);
     if (runtime == nullptr || !lua_isstring(state, 1)) return luaL_error(state, "input.is_down expects a key name");
@@ -326,6 +341,96 @@ int ScriptRuntime::NewVector3(lua_State* state) {
         return luaL_error(state, "vec3 expects three finite numbers");
     }
     return PushVector3Table(state, v);
+}
+
+
+
+int ScriptRuntime::GetObjectName(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) {
+        return luaL_error(state, "no current object");
+    }
+    lua_pushstring(state, object->name.c_str());
+    return 1;
+}
+
+int ScriptRuntime::SetObjectName(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) {
+        return luaL_error(state, "no current object");
+    }
+    if (!lua_isstring(state, 1)) {
+        return luaL_error(state, "set_object_name expects a string");
+    }
+    object->name = lua_tostring(state, 1);
+    return 0;
+}
+
+int ScriptRuntime::GetObjectType(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) {
+        return luaL_error(state, "no current object");
+    }
+    lua_pushstring(state, Engine::ObjectTypeName(object->type));
+    return 1;
+}
+
+int ScriptRuntime::SetObjectType(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) {
+        return luaL_error(state, "no current object");
+    }
+    if (!lua_isstring(state, 1)) {
+        return luaL_error(state, "set_object_type expects a string");
+    }
+    const char* typeName = lua_tostring(state, 1);
+    object->type = Engine::ParseObjectType(typeName, object->type) ? object->type : Engine::ObjectType::Empty;
+    return 0;
+}
+
+int ScriptRuntime::HasMeshRenderer(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) {
+        return luaL_error(state, "no current object");
+    }
+    lua_pushboolean(state, object->hasMeshRenderer);
+    return 1;
+}
+
+int ScriptRuntime::HasCamera(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) {
+        return luaL_error(state, "no current object");
+    }
+    lua_pushboolean(state, object->hasCamera);
+    return 1;
+}
+
+int ScriptRuntime::HasLight(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) {
+        return luaL_error(state, "no current object");
+    }
+    lua_pushboolean(state, object->hasLight);
+    return 1;
+}
+
+int ScriptRuntime::HasRigidBody(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) {
+        return luaL_error(state, "no current object");
+    }
+    lua_pushboolean(state, object->hasRigidBody);
+    return 1;
+}
+
+int ScriptRuntime::HasCollider(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) {
+        return luaL_error(state, "no current object");
+    }
+    lua_pushboolean(state, object->hasCollider);
+    return 1;
 }
 
 int ScriptRuntime::Print(lua_State* state) {
@@ -377,6 +482,31 @@ void ScriptRuntime::RegisterApi(lua_State* state) {
     PushRuntimeFunction(state, this, SetScale);
     lua_setfield(state, -2, "set_scale");
     lua_setglobal(state, "game");
+    
+
+    // --- object table: object inspection and metadata --------------------
+    lua_newtable(state);
+    PushRuntimeFunction(state, this, findObject);
+    lua_setfield(state, -2, "find_object");
+    PushRuntimeFunction(state, this, GetObjectName);
+    lua_setfield(state, -2, "get_object_name");
+    PushRuntimeFunction(state, this, SetObjectName);
+    lua_setfield(state, -2, "set_object_name");
+    PushRuntimeFunction(state, this, GetObjectType);
+    lua_setfield(state, -2, "get_object_type");
+    PushRuntimeFunction(state, this, SetObjectType);
+    lua_setfield(state, -2, "set_object_type");
+    PushRuntimeFunction(state, this, HasMeshRenderer);
+    lua_setfield(state, -2, "has_mesh_renderer");
+    PushRuntimeFunction(state, this, HasCamera);
+    lua_setfield(state, -2, "has_camera");
+    PushRuntimeFunction(state, this, HasLight);
+    lua_setfield(state, -2, "has_light");
+    PushRuntimeFunction(state, this, HasRigidBody);
+    lua_setfield(state, -2, "has_rigid_body");
+    PushRuntimeFunction(state, this, HasCollider);
+    lua_setfield(state, -2, "has_collider");
+    lua_setglobal(state, "object");
 
     // --- input table: frame state queried by the script --------------------
     lua_newtable(state);
