@@ -77,6 +77,7 @@ endif()
 file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
     "Engine/*.cpp"
 )
+list(FILTER ENGINE_SOURCES EXCLUDE REGEX "/Engine/EditorUI/EditorUI\\.cpp$")
 
 add_executable(GameEngine
     Source/main.cpp
