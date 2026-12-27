@@ -19,6 +19,13 @@ inline Vector3 WorldAxis(int axis) {
     return {0.0f, 0.0f, 1.0f};
 }
 
+inline float SnapDrag(float& pending, float delta, float step) {
+    pending += delta;
+    const float snapped = std::round(pending / step) * step;
+    pending -= snapped;
+    return snapped;
+}
+
 inline Vector3 LocalHalfExtents(const GameObject& object) {
     if (object.type == ObjectType::Empty) return {0.0f, 0.0f, 0.0f};
     const Vector3 scale = object.transform.scale;

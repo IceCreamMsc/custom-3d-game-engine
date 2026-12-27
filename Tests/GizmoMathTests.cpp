@@ -58,5 +58,17 @@ int main() {
     passed &= Near(Engine::GetGizmoAxis(empty, false, 0).offset, 0.0f, "empty X offset");
     passed &= Near(Engine::GizmoRingRadius(empty, 1.0f), 1.0f, "empty ring radius");
 
+    float pending = 0.0f;
+    float moved = 0.0f;
+    for (int frame = 0; frame < 100; ++frame) moved += Engine::SnapDrag(pending, 0.03f, 1.0f);
+    passed &= Near(moved, 3.0f, "slow drag with grid snap");
+    for (int frame = 0; frame < 100; ++frame) moved += Engine::SnapDrag(pending, -0.03f, 1.0f);
+    passed &= Near(moved, 0.0f, "slow drag back with grid snap");
+
+    pending = 0.0f;
+    float turned = 0.0f;
+    for (int frame = 0; frame < 40; ++frame) turned += Engine::SnapDrag(pending, 1.0f, 15.0f);
+    passed &= Near(turned, 45.0f, "slow drag with angle snap");
+
     return passed ? 0 : 1;
 }

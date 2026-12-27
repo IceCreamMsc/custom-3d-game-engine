@@ -950,6 +950,7 @@ void Application::Run() {
     GizmoMode gizmoMode = GizmoMode::Translate;
     int activeGizmoAxis = -1;
     Vector2 previousGizmoMouse{};
+    float pendingSnapDrag = 0.0f;
     bool trackingRightClick = false;
     bool rightClickDragged = false;
     Vector2 rightClickMotion{};
@@ -2050,11 +2051,9 @@ void Application::Run() {
                     &selectedObject->transform.rotation.y,
                     &selectedObject->transform.rotation.z
                 };
-                *rotation[activeGizmoAxis] += angleDelta * RAD2DEG;
-                if (rotationSnapping) {
-                    *rotation[activeGizmoAxis] =
-                        std::round(*rotation[activeGizmoAxis] / 15.0f) * 15.0f;
-                }
+                *rotation[activeGizmoAxis] += rotationSnapping
+                    ? SnapDrag(pendingSnapDrag, angleDelta * RAD2DEG, 15.0f)
+                    : angleDelta * RAD2DEG;
             } else {
                 const GizmoAxis gizmo = GetGizmoAxis(*selectedObject,
                     gizmoMode == GizmoMode::Scale, activeGizmoAxis);
@@ -2071,15 +2070,12 @@ void Application::Run() {
                 const float pixelsAlongAxis = mouseDelta.x * screenAxis.x + mouseDelta.y * screenAxis.y;
                 const float worldDelta = pixelsAlongAxis * gizmoSize / screenLength;
                 if (gizmoMode == GizmoMode::Translate) {
+                    const float distance = gridSnapping
+                        ? SnapDrag(pendingSnapDrag, worldDelta, 1.0f)
+                        : worldDelta;
                     selectedObject->transform.position = Vector3Add(
                         selectedObject->transform.position,
-                        Vector3Scale(gizmo.direction, worldDelta));
-                    if (gridSnapping) {
-                        Vector3& position = selectedObject->transform.position;
-                        position.x = std::round(position.x);
-                        position.y = std::round(position.y);
-                        position.z = std::round(position.z);
-                    }
+                        Vector3Scale(gizmo.direction, distance));
                 } else {
                     float* scale[] = {
                         &selectedObject->transform.scale.x,
@@ -2102,6 +2098,7 @@ void Application::Run() {
                 if (gizmoHit.axis >= 0) {
                     activeGizmoAxis = gizmoHit.axis;
                     previousGizmoMouse = viewportMouse;
+                    pendingSnapDrag = 0.0f;
                 }
             }
 
