@@ -716,6 +716,23 @@ bool WasScriptKeyPressed(const std::string& name) {
     return false;
 }
 
+bool WasScriptKeyReleased(const std::string& name) {
+    if (name == "W") return IsKeyReleased(KEY_W);
+    if (name == "A") return IsKeyReleased(KEY_A);
+    if (name == "S") return IsKeyReleased(KEY_S);
+    if (name == "D") return IsKeyReleased(KEY_D);
+    if (name == "SPACE") return IsKeyReleased(KEY_SPACE);
+    if (name == "SHIFT") return IsKeyReleased(KEY_LEFT_SHIFT) || IsKeyReleased(KEY_RIGHT_SHIFT);
+    if (name == "CTRL") return IsKeyReleased(KEY_LEFT_CONTROL) || IsKeyReleased(KEY_RIGHT_CONTROL);
+    if (name == "UP") return IsKeyReleased(KEY_UP);
+    if (name == "DOWN") return IsKeyReleased(KEY_DOWN);
+    if (name == "LEFT") return IsKeyReleased(KEY_LEFT);
+    if (name == "RIGHT") return IsKeyReleased(KEY_RIGHT);
+    if (name == "ENTER") return IsKeyReleased(KEY_ENTER);
+    if (name == "ESCAPE") return IsKeyReleased(KEY_ESCAPE);
+    return false;
+}
+
 void OrbitCamera(Camera3D& camera, Vector2 mouseDelta) {
     Vector3 offset = Vector3Subtract(camera.position, camera.target);
     float distance = Vector3Length(offset);
@@ -1279,7 +1296,7 @@ void Application::Run() {
         editSceneBackup = m_scene;
         editSceneWasDirty = sceneDirty;
         scriptRuntime = std::make_unique<ScriptRuntime>(
-            m_scene, IsScriptKeyDown, WasScriptKeyPressed,
+            m_scene, IsScriptKeyDown, WasScriptKeyPressed, WasScriptKeyReleased,
             [&editorLogs](const std::string& message) {
                 editorLogs.push_back("[Lua] " + message);
                 if (editorLogs.size() > 500) editorLogs.erase(editorLogs.begin());
@@ -1951,7 +1968,7 @@ void Application::Run() {
         ImGui::EndChild();
         ImGui::SameLine(0.0f, 0.0f);
         EditorUI::DrawSplitter("Outliner splitter", true, &outlinerWidth,
-            190.0f, outlinerMaxWidth, splitterWidth);
+            190.0f, outlinerMaxWidth, splitterWidth, workHeight);
         }
 
         if (showOutliner) ImGui::SameLine(0.0f, 0.0f);
@@ -2395,7 +2412,7 @@ void Application::Run() {
         if (showInspector) {
         ImGui::SameLine(0.0f, 0.0f);
         EditorUI::DrawSplitter("Inspector splitter", true, &inspectorWidth,
-            230.0f, inspectorMaxWidth, splitterWidth);
+            230.0f, inspectorMaxWidth, splitterWidth, workHeight);
         ImGui::SameLine(0.0f, 0.0f);
         ImGui::BeginChild("Details", ImVec2(rightWidth, workHeight), true);
         DrawPanelHeading("INSPECTOR");

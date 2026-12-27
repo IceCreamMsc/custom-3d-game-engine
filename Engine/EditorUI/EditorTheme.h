@@ -24,6 +24,6 @@ struct ThemeSettings {
 void ApplyTheme(const ThemeSettings& settings);
 /// @brief Draws a draggable editor panel splitter and updates the target size.
 bool DrawSplitter(const char* id, bool vertical, float* size, float minimum,
-    float maximum, float thickness = 5.0f);
+    float maximum, float thickness = 5.0f, float length = -1.0f);
 
 }

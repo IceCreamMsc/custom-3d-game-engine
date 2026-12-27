@@ -62,7 +62,7 @@ void ApplyTheme(const ThemeSettings& settings) {
     colors[ImGuiCol_ScrollbarGrab] = light ? ImVec4(0.68f, 0.70f, 0.73f, 1.0f) : ImVec4(0.25f, 0.26f, 0.29f, 1.0f);
     colors[ImGuiCol_ScrollbarGrabHovered] = light ? ImVec4(0.58f, 0.60f, 0.64f, 1.0f) : ImVec4(0.33f, 0.34f, 0.38f, 1.0f);
     colors[ImGuiCol_ScrollbarGrabActive] = accentMuted;
-    colors[ImGuiCol_NavHighlight] = accent;
+    colors[ImGuiCol_NavCursor] = accent;
 
     if (settings.useCustomColors) {
         const ImVec4 mainBackground(
@@ -93,8 +93,8 @@ void ApplyTheme(const ThemeSettings& settings) {
 }
 
 bool DrawSplitter(const char* id, bool vertical, float* size, float minimum,
-    float maximum, float thickness) {
-    const ImVec2 extent = vertical ? ImVec2(thickness, -1.0f) : ImVec2(-1.0f, thickness);
+    float maximum, float thickness, float length) {
+    const ImVec2 extent = vertical ? ImVec2(thickness, length) : ImVec2(length, thickness);
     ImGui::PushID(id);
     ImGui::InvisibleButton("##Splitter", extent, ImGuiButtonFlags_MouseButtonLeft);
     const bool hovered = ImGui::IsItemHovered();
