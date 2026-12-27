@@ -81,7 +81,36 @@ private:
     static int HasLight(lua_State* state);
     static int HasRigidBody(lua_State* state);
     static int HasCollider(lua_State* state);
-    
+    static int HasScript(lua_State* state);
+    static int HasHealth(lua_State* state);
+    static int GetHealth(lua_State* state);
+    static int SetHealth(lua_State* state);
+    static int GetScript(lua_State* state);
+    static int SetScript(lua_State* state);
+    static int GetTag(lua_State* state);
+    static int SetTag(lua_State* state);
+    static int GetLayer(lua_State* state);
+    static int SetLayer(lua_State* state);
+    static int GetActive(lua_State* state);
+    static int SetActive(lua_State* state);
+    static int GetVisible(lua_State* state);
+    static int SetVisible(lua_State* state);
+    static int GetEnabled(lua_State* state);
+    static int SetEnabled(lua_State* state);
+    static int GetStatic(lua_State* state);
+    static int SetStatic(lua_State* state);
+    static int GetKinematic(lua_State* state);
+    static int SetKinematic(lua_State* state);
+    static int GetMass(lua_State* state);
+    static int SetMass(lua_State* state);
+    static int GetFriction(lua_State* state);
+    static int SetFriction(lua_State* state);
+    static int GetBounciness(lua_State* state);
+    static int SetBounciness(lua_State* state);
+    static int GetGravity(lua_State* state);
+    static int SetGravity(lua_State* state);
+    static int GetTrigger(lua_State* state);
+    static int SetTrigger(lua_State* state);
     
     static int Print(lua_State* state);
     static void InstructionLimit(lua_State* state, lua_Debug* debug);

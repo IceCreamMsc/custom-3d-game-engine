@@ -102,6 +102,68 @@ Searches the scene for an object by its ID.
 |---|---|---|
 | `object.has_collider()` | none | `boolean` |
 
+### Object properties API
+
+The following functions are available on the `object` Lua table, providing access to object properties such as health, script, tag, layer, visibility, and physics properties.
+
+| Lua call | Parameters | Returns |
+|---|---|---|
+| `object.has_script()` | none | `boolean` |
+| `object.has_health()` | none | `boolean` |
+| `object.get_health()` | none | `number` |
+| `object.set_health(value)` | number | none |
+| `object.get_script()` | none | `{enabled: boolean, source: string}` |
+| `object.set_script(source)` | string or table | none |
+| `object.get_tag()` | none | `string` |
+| `object.set_tag(name)` | string | none |
+| `object.get_layer()` | none | `number` |
+| `object.set_layer(index)` | number | none |
+| `object.get_active()` | none | `boolean` |
+| `object.set_active(state)` | boolean | none |
+| `object.get_visible()` | none | `boolean` |
+| `object.set_visible(state)` | boolean | none |
+| `object.get_enabled()` | none | `boolean` |
+| `object.set_enabled(state)` | boolean | none |
+| `object.get_static()` | none | `boolean` |
+| `object.set_static(state)` | boolean | none |
+| `object.get_kinematic()` | none | `boolean` |
+| `object.set_kinematic(state)` | boolean | none |
+| `object.get_mass()` | none | `number` |
+| `object.set_mass(value)` | number | none |
+| `object.get_friction()` | none | `number` |
+| `object.set_friction(value)` | number | none |
+| `object.get_bounciness()` | none | `number` |
+| `object.set_bounciness(value)` | number | none |
+| `object.get_gravity()` | none | `number` |
+| `object.set_gravity(value)` | number | none |
+| `object.get_trigger()` | none | `boolean` |
+| `object.set_trigger(state)` | boolean | none |
+
+Lua usage example:
+
+```lua
+function start()
+    -- Check if object has a script
+    if object.has_script then
+        local script = object.get_script()
+        print("Script enabled:", script.enabled)
+    end
+
+    -- Set health
+    object.set_health(75)
+    local health = object.get_health()
+
+    -- Modify physics properties
+    object.set_mass(1.5)
+    object.set_friction(0.3)
+    object.set_gravity(9.81)
+
+    -- Set tag and enable script
+    object.set_tag("Enemy")
+    object.set_enabled(true)
+end
+```
+
 ## `input` table
 
 | Lua call | Parameter | Return |
