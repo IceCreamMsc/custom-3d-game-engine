@@ -12,6 +12,7 @@
 #include <map>
 #include <unordered_map>
 #include <algorithm>
+#include <optional>
 
 namespace Engine {
 namespace EditorUI {
@@ -22,11 +23,13 @@ enum class ActorType {
     Empty,
     Cube,
     Sphere,
-    PointLight,
-    DirectionalLight,
     PlayerStart,
     TriggerBox,
     TriggerSphere,
+    DirectionalLight,
+    PointLight,
+    SpotLight,
+    Camera,
     Ramp,
     Platform,
     CubeObstacle,
@@ -60,16 +63,19 @@ struct OutlinerActor {
     bool hasMeshRenderer = false;
     bool hasScript = false;
     bool isPlaying = false;
+    bool isCamera = false;
 };
 
 // --- Content Browser asset entry ---
 
 enum class AssetType {
-    Blueprint,
-    Map,
+    Scene,
+    Script,
     Material,
     Mesh,
-    Texture
+    Texture,
+    Audio,
+    Folder
 };
 
 struct ContentBrowserEntry {
@@ -77,7 +83,16 @@ struct ContentBrowserEntry {
     std::string name;
     std::string path;
     bool isSelected = false;
+    bool isFolder = false;
 };
+
+// --- Application reference ---
+
+Application& m_app;
+
+// --- Selected object ID ---
+
+int m_selectedObjectId = -1;
 
 // --- Output Log entry ---
 
@@ -87,22 +102,40 @@ struct LogEntry {
     enum class Type { Log, Warning, Error, Success } type = Type::Log;
 };
 
+// --- Selection mode ---
+
+enum class SelectionMode {
+    Object,
+    Move,
+    Rotate,
+    Scale
+};
+
 // --- Toolbar button state ---
 
 enum class ToolbarButton {
     Save,
+    Undo,
+    Redo,
+    CreateObject,
     SelectionMode,
-    AddActor,
-    Blueprint,
+    Move,
+    Rotate,
+    Scale,
+    LocalWorld,
+    GridSnap,
+    RotationSnap,
     Play,
     Pause,
     Stop,
+    ViewOptions,
     Count
 };
 
 struct ToolbarButtonState {
     bool pressed = false;
     bool toggle = false;  // for play/pause/toggle buttons
+    bool enabled = true;
 };
 
 // --- Menu IDs ---
@@ -115,25 +148,102 @@ enum class MenuId {
     FileExit,
     EditUndo,
     EditRedo,
-    WindowOutliner,
-    WindowDetails,
-    WindowContentBrowser,
-    ToolsPlaceActors,
-    ToolsBlueprint,
-    BuildSelected,
-    BuildAll,
-    PlatformsPC,
-    PlatformsConsole,
-    SelectNone,
-    SelectAll,
-    ActorSpawn,
-    ActorDelete,
-    ActorProperties,
+    Cut,
+    Copy,
+    Paste,
+    Duplicate,
+    Delete,
+    Preferences,
+    CreateEmpty,
+    CreateCube,
+    CreateSphere,
+    CreatePlane,
+    CreateCamera,
+    CreateDirectionalLight,
+    CreatePointLight,
+    CreateSpotLight,
+    ViewportSettings,
+    WorldOutliner,
+    Inspector,
+    ContentBrowser,
+    Console,
+    OutputLog,
+    ScriptEditor,
+    SaveLayout,
+    ResetLayout,
+    ToolsScriptEditor,
+    ToolsAssetBrowser,
+    ToolsSceneDiagnostics,
+    ToolsRenderingSettings,
+    ToolsPerformanceMonitor,
     HelpContents,
-    HelpAbout
+    HelpAbout,
+    HelpDocumentation
 };
 
-// --- Main Editor Class ---
+// --- Viewport overlay modes ---
+
+enum class ViewportOverlay {
+    None,
+    Grid,
+    Axes,
+    Gizmo,
+    SelectedOutline,
+    Coordinates,
+    CameraInfo,
+    RenderMode,
+    GridSnapState
+};
+
+// --- Transform gizmo handle types ---
+
+enum class GizmoHandleType {
+    None,
+    TranslationX,
+    TranslationY,
+    TranslationZ,
+    RotationX,
+    RotationY,
+    RotationZ,
+    ScaleX,
+    ScaleY,
+    ScaleZ,
+    ScaleXY,
+    ScaleYZ,
+    ScaleXZ
+};
+
+// --- Object selection raycast result ---
+
+struct RaycastResult {
+    bool hit = false;
+    std::uint64_t objectId = 0;
+    Vector3 hitPoint;
+    Vector3 normal;
+    float distance = 0.0f;
+};
+
+// --- Scene object selection state ---
+
+struct ObjectSelectionState {
+    std::uint64_t selectedObjectId = 0;
+    bool snapEnabled = true;
+    float snapDistance = 0.5f;
+    ViewportOverlay activeOverlay = ViewportOverlay::None;
+    GizmoHandleType activeGizmo = GizmoHandleType::None;
+    bool showGrid = true;
+    bool showAxes = true;
+    bool showCoordinates = false;
+    bool showRenderMode = true;
+};
+
+// Selection state type alias
+
+using SelectionState = ObjectSelectionState;
+
+// ------------------------------------------------------------
+// Main Editor Class ---
+// ------------------------------------------------------------
 
 class Editor {
 public:
@@ -161,201 +271,166 @@ public:
     void OnScriptStart();
     void OnScriptUpdate(float deltaTime);
 
+    // Raycasting for object selection
+    RaycastResult ComputeScreenRaycast(int mouseX, int mouseY);
+    std::optional<std::uint64_t> FindObjectAtMouse(int mouseX, int mouseY);
+    void UpdateSelectionState();
+    ObjectSelectionState GetSelectionState() const { return m_selectionState; }
+
+    // Search state
+    std::string m_placeActorSearchString;
+    std::string m_outlinerSearchString;
+    std::string m_detailsSearchString;
+    std::string m_contentBrowserSearchString;
+
+    // Actor spawning
+    bool m_pendingSpawn = false;
+    PlaceActorPayload m_pendingSpawnPayload;
+
 private:
     // --- UI State ---
 
     bool m_showOutliner = true;
     bool m_showDetails = true;
     bool m_showContentBrowser = true;
-    bool m_showViewport = true;
+    bool m_showPlaceActors = true;
+    bool m_showLuaScriptEditor = true;
+    bool m_showConsole = true;
+    bool m_viewportFocused = false;
+
+    // Gizmo visibility
+    bool m_showGizmo = true;
+
+    // Selection mode
+    SelectionMode m_selectionMode = SelectionMode::Object;
+
+    // Selection state
+    ObjectSelectionState m_selectionState;
+
+    // Viewport camera
+    Camera3D m_viewportCamera;
+
+    // Grid settings
+    bool m_showGrid = true;
+    bool m_showAxes = true;
+    float m_gridSize = 50.0f;
+    float m_gridScale = 1.0f;
+
+    // Actor library
+    std::vector<ActorEntry> m_actorLibrary;
+
+    // Content browser state
+    std::vector<ContentBrowserEntry> m_contentBrowserAssets;
+    int m_contentBrowserViewMode = 0;  // 0 = list, 1 = grid
+    std::string m_contentBrowserSearchString;
+    std::filesystem::path m_contentBrowserRootPath;
+
+    // Outliner state
+    std::vector<OutlinerActor> m_outlinerActors;
+    std::uint64_t m_nextOutlinerId = 1;
+
+    // Lua script editor state
+    bool m_scriptNeedsRefresh = true;
+
+    // Persistence
+    struct PanelLayout {
+        float placeActorWidth = 240.0f;
+        float outlinerWidth = 280.0f;
+        float detailsWidth = 280.0f;
+        float viewportWidthPercent = 0.60f;
+        bool placeActorCollapsed = false;
+        bool outlinerCollapsed = false;
+        bool detailsCollapsed = false;
+    } m_panelLayout;
+
+    // Undo/Redo command history (simplified)
+    struct UndoCommand {
+        enum class Type { Create, Delete, Move, Rotate, Scale, Rename };
+        Type type;
+        std::uint64_t objectId;
+        std::string name;
+        Transform transform;
+        int frameIndex = 0;
+    };
+    std::vector<UndoCommand> m_undoHistory;
+    int m_undoIndex = -1;
+
+    // --- Log entries ---
+    std::vector<LogEntry> m_logEntries;
+
+    // --- Play mode state ---
+
     bool m_isPlaying = false;
     bool m_isPaused = false;
-    bool m_isSceneDirty = false;
 
-    // --- Toolbar state ---
+    // --- Viewport overlay ---
 
-    ToolbarButtonState m_toolbarButtons[static_cast<int>(ToolbarButton::Count)];
-    bool m_selectionMode = false;  // true = place actors mode
+    ViewportOverlay m_viewportOverlay = ViewportOverlay::None;
 
-    // --- Place Actors panel ---
+    // --- Output log visibility ---
 
-    std::string m_placeActorSearchString;
-    bool m_placeActorSearchFocus = false;
-    std::vector<ActorEntry> m_actorEntries;
-    std::vector<PlaceActorPayload> m_pendingSpawns;
+    bool m_showOutputLog = true;
 
-    // --- World Outliner ---
+    // --- Coordinates visibility ---
 
-    std::vector<OutlinerActor> m_outlinerActors;
-    std::unordered_map<std::uint64_t, int> m_actorFolderLevel;  // id -> depth
-    bool m_outlinerSearchFocus = false;
-    std::string m_outlinerSearchString;
+    bool m_showCoordinates = true;
 
-    // --- Details panel ---
+    // --- Camera info visibility ---
 
-    bool m_detailsSearchFocus = false;
-    std::string m_detailsSearchString;
-    OutlinerActor* m_selectedOutlinerActor = nullptr;
-    std::string m_detailsName;
-    Vector3 m_detailsPosition;
-    Vector3 m_detailsRotation;
-    Vector3 m_detailsScale;
-    bool m_detailsHasCollider = false;
-    ColliderComponent m_detailsCollider;
-    bool m_detailsHasMeshRenderer = false;
-    MeshRendererComponent m_detailsMeshRenderer;
-    bool m_detailsHasLight = false;
-    LightComponent m_detailsLight;
-    bool m_detailsHasScript = false;
-    ScriptComponent m_detailsScript;
+    bool m_showCameraInfo = true;
 
-    // --- Content Browser ---
+    // --- Lit visibility ---
 
-    bool m_contentBrowserFocus = false;
-    std::string m_contentBrowserSearchString;
-    std::vector<ContentBrowserEntry> m_contentBrowserAssets;
-    ContentBrowserEntry m_selectedContentBrowserEntry;
+    bool m_viewportShowLit = true;
 
-    // --- Output Log ---
+    // --- Grid visibility ---
 
-    std::vector<LogEntry> m_outputLog;
-    std::string m_consoleInput;
-    bool m_consoleFocus = false;
-
-    // --- Viewport state ---
-
-    Camera3D m_viewportCamera;
-    bool m_viewportCameraFixed = false;
-    Vector2 m_viewportMousePos;
-    Vector2 m_viewportMouseDelta;
-    int m_viewportGizmoMode = 0;  // 0=Translate, 1=Rotate, 2=Scale
-    float m_viewportGizmoSize = 1.0f;
-    bool m_viewportSnapEnabled = true;
-    float m_viewportGridSize = 1.0f;
     bool m_viewportShowGrid = true;
 
-    // --- Actor library for Place Actors panel ---
+    // --- Place actor mode ---
 
-    void InitializeActorLibrary();
-    void DrawActorEntry(const ActorEntry& entry, int index);
-    bool IsActorInSearch(const ActorEntry& entry) const;
-
-    // --- Outliner ---
-
-    void RefreshOutliner();
-    void DrawOutlinerActor(OutlinerActor& actor, int index);
-    void DrawOutlinerFolder(const std::string& name, const std::vector<std::uint64_t>& ids, int depth);
-
-    // --- Details panel ---
-
-    void DrawDetailsPanel();
-    void UpdateDetailsFromActor(OutlinerActor& actor);
-
-    // --- Content Browser ---
-
-    void RefreshContentBrowser();
-    void DrawContentBrowserEntry(const ContentBrowserEntry& entry, int index);
-
-    // --- Output Log ---
-
-    void AddLog(const std::string& message, LogEntry::Type type = LogEntry::Type::Log);
-    void DrawOutputLog();
-
-    // --- Viewport ---
-
-    void DrawViewport();
-    void DrawViewportGrid();
-    void DrawViewportGizmo();
-    void HandleViewportInput(int x, int y, bool pressed);
-    void UpdateViewportCamera(float deltaTime);
-
-    // --- Toolbar ---
-
-    void DrawToolbar();
-    void OnToolbarButton(ToolbarButton button);
-
-    // --- Menu bar ---
-
-    void DrawMenuBar();
-    void OnMenuSelected(MenuId id);
-
-    // --- Actor management ---
-
-    std::uint64_t SpawnActor(ActorType type, const std::string& name, const Vector3& position);
-    void RemoveActor(std::uint64_t id);
-    GameObject* FindActorById(std::uint64_t id);
-
-    // --- Content management ---
-
-    void PopulateContentBrowser();
+    bool m_placeActorMode = false;
+    ActorType m_placeActorType = ActorType::Empty;
+    Vector3 m_placeActorPosition = {0.0f, 0.0f, 0.0f};
 };
 
-// ============================================================
-// Actor entry definitions (Place Actors panel)
-// ============================================================
+// ------------------------------------------------------------
+// Inline helper declarations (move to .cpp as needed)
+// ------------------------------------------------------------
 
-inline const std::vector<ActorEntry> GetActorLibrary() {
-    static const std::vector<ActorEntry> library = []() {
-        std::vector<ActorEntry> entries;
-
-        // Empty actor (placeholder)
-        entries.push_back({ ActorType::Empty, "Empty", "empty", true });
-
-        // Cube
-        entries.push_back({ ActorType::Cube, "Cube", "cube", true });
-
-        // Sphere
-        entries.push_back({ ActorType::Sphere, "Sphere", "sphere", true });
-
-        // Point Light
-        entries.push_back({ ActorType::PointLight, "Point Light", "light", true });
-
-        // Directional Light
-        entries.push_back({ ActorType::DirectionalLight, "Directional Light", "sun", true });
-
-        // Player Start
-        entries.push_back({ ActorType::PlayerStart, "Player Start", "player_start", true });
-
-        // Trigger Box
-        entries.push_back({ ActorType::TriggerBox, "Trigger Box", "trigger_box", true });
-
-        // Trigger Sphere
-        entries.push_back({ ActorType::TriggerSphere, "Trigger Sphere", "trigger_sphere", true });
-
-        // Ramp
-        entries.push_back({ ActorType::Empty, "Ramp", "ramp", true });
-
-        // Platform
-        entries.push_back({ ActorType::Empty, "Platform", "platform", true });
-
-        // Cube obstacle
-        entries.push_back({ ActorType::Cube, "Cube (Obstacle)", "cube_obstacle", true });
-
-        return entries;
-    }();
-    return library;
+inline std::string ObjectTypeName(ActorType type) {
+    switch (type) {
+        case ActorType::Empty: return "Empty";
+        case ActorType::Cube: return "Cube";
+        case ActorType::Sphere: return "Sphere";
+        case ActorType::PlayerStart: return "Player Start";
+        case ActorType::TriggerBox: return "Trigger Box";
+        case ActorType::TriggerSphere: return "Trigger Sphere";
+        case ActorType::DirectionalLight: return "Directional Light";
+        case ActorType::PointLight: return "Point Light";
+        case ActorType::SpotLight: return "Spot Light";
+        case ActorType::Camera: return "Camera";
+        case ActorType::Ramp: return "Ramp";
+        case ActorType::Platform: return "Platform";
+        case ActorType::CubeObstacle: return "Cube Obstacle";
+        default: return "Unknown";
+    }
 }
 
-// ============================================================
-// Content Browser library
-// ============================================================
-
-inline const std::vector<ContentBrowserEntry> GetInitialContentBrowserAssets() {
-    static const std::vector<ContentBrowserEntry> assets = []() {
-        std::vector<ContentBrowserEntry> entries;
-
-        entries.push_back({ AssetType::Blueprint, "BP_Player", "Blueprints/BP_Player.uasset" });
-        entries.push_back({ AssetType::Map, "GM_StartMap", "Maps/GM_StartMap.uasset" });
-        entries.push_back({ AssetType::Material, "M_Default", "Materials/M_Default.uasset" });
-        entries.push_back({ AssetType::Mesh, "SM_Cube", "Meshes/SM_Cube.uasset" });
-        entries.push_back({ AssetType::Texture, "White", "Textures/White.uasset" });
-        entries.push_back({ AssetType::Material, "M_Grid", "Materials/M_Grid.uasset" });
-        entries.push_back({ AssetType::Mesh, "SM_Sphere", "Meshes/SM_Sphere.uasset" });
-        entries.push_back({ AssetType::Texture, "Checker", "Textures/Checker.uasset" });
-
-        return entries;
-    }();
-    return assets;
+inline ActorType StringToActorType(const std::string& name) {
+    if (name == "Cube") return ActorType::Cube;
+    if (name == "Sphere") return ActorType::Sphere;
+    if (name == "Player Start") return ActorType::PlayerStart;
+    if (name == "Trigger Box") return ActorType::TriggerBox;
+    if (name == "Trigger Sphere") return ActorType::TriggerSphere;
+    if (name == "Directional Light") return ActorType::DirectionalLight;
+    if (name == "Point Light") return ActorType::PointLight;
+    if (name == "Spot Light") return ActorType::SpotLight;
+    if (name == "Camera") return ActorType::Camera;
+    if (name == "Ramp") return ActorType::Ramp;
+    if (name == "Platform") return ActorType::Platform;
+    if (name == "Cube Obstacle") return ActorType::CubeObstacle;
+    return ActorType::Empty;
 }
 
 // ============================================================
@@ -369,6 +444,28 @@ inline std::string GetLogTime() {
     std::strftime(buf, sizeof(buf), "%H:%M:%S", std::localtime(&time_t_now));
     return std::string(buf);
 }
+
+// ============================================================
+// Actor library initialization
+// ============================================================
+
+std::vector<ActorEntry>& GetActorLibrary();
+
+// ============================================================
+// Actor library initialization
+// ============================================================
+
+void InitializeActorLibrary();
+
+// ============================================================
+// Content browser asset population
+// ============================================================
+
+void PopulateContentBrowser();
+
+// ============================================================
+// End namespace
+// ============================================================
 
 } // namespace EditorUI
 } // namespace Engine

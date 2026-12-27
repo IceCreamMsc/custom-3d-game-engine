@@ -82,8 +82,6 @@ private:
     static int HasRigidBody(lua_State* state);
     static int HasCollider(lua_State* state);
     
-
-
     
     static int Print(lua_State* state);
     static void InstructionLimit(lua_State* state, lua_Debug* debug);

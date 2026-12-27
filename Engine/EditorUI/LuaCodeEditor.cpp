@@ -19,7 +19,20 @@ const std::vector<LuaApiEntry> ApiEntries = {
     {"game.set_scale", "game.set_scale(x, y, z)", "Sets the current object's scale."},
     {"input.is_down", "input.is_down(key)", "Returns whether a supported key is currently held."},
     {"input.was_pressed", "input.was_pressed(key)", "Returns whether a supported key was pressed this frame."},
-    {"input.was_released", "input.was_released(key)", "Returns whether a supported key was released this frame."}
+    {"input.was_released", "input.was_released(key)", "Returns whether a supported key was released this frame."},
+    {"object.find_object", "object.find_object()", "Returns the ID of the current attached object."},
+    {"object.find_object(id)", "object.find_object(id)", "Searches the scene for an object by its ID."},
+    {"object.get_object_name", "object.get_object_name()", "Returns the name of the current attached object."},
+    {"object.set_object_name", "object.set_object_name(name)", "Sets the name of the current attached object."},
+    {"object.get_object_type", "object.get_object_type()", "Returns the type of the current attached object."},
+    {"object.set_object_type", "object.set_object_type(type)", "Sets the type of the current attached object."},
+    {"object.has_mesh_renderer", "object.has_mesh_renderer()", "Returns whether the current attached object has a Mesh Renderer component."},
+    {"object.has_camera", "object.has_camera()", "Returns whether the current attached object has a Camera component."},
+    {"object.has_light", "object.has_light()", "Returns whether the current attached object has a Light component."},
+    {"object.has_rigid_body", "object.has_rigid_body()", "Returns whether the current attached object has a Rigid Body component."},
+    {"object.has_collider", "object.has_collider()", "Returns whether the current attached object has a Collider component."},
+    {"new_vector3", "new_vector3(x, y, z)", "Creates a 3D vector with x, y, z components."},
+    {"vector4", "vector4(r, g, b, a)", "Creates an RGBA color vector with r, g, b, a components."}
 };
 
 const std::vector<std::string> LuaKeywords = {
@@ -130,6 +143,10 @@ std::vector<std::string> LuaCodeEditor::CompletionCandidates(const std::string& 
     } else if (context == "math.") {
         source = &LuaMath;
         for (const std::string& entry : *source) candidates.push_back(entry.substr(context.size()));
+    } else if (context == "object.") {
+        for (const LuaApiEntry& api : ApiEntries) {
+            if (api.label.rfind(context, 0) == 0) candidates.push_back(api.label.substr(context.size()));
+        }
     } else if (context == "string." || context == "table." || context == "utf8.") {
         const std::vector<std::string>& library =
             context == "string." ? LuaString : (context == "table." ? LuaTable : LuaUtf8);
@@ -143,6 +160,7 @@ std::vector<std::string> LuaCodeEditor::CompletionCandidates(const std::string& 
         candidates.push_back("game");
         candidates.push_back("input");
         candidates.push_back("math");
+        candidates.push_back("object");
         candidates.push_back("string");
         candidates.push_back("table");
         candidates.push_back("utf8");

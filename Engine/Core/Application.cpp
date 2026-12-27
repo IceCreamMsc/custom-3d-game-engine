@@ -1588,14 +1588,20 @@ void Application::Run() {
 
                 // Project submenu
                 if (ImGui::BeginMenu("Project")) {
-                    ImGui::MenuItem("New Project...", nullptr, false, false);
-                    ImGui::MenuItem("Open Project...", nullptr, false, false);
+                    if (ImGui::MenuItem("New Project...")) {
+                        status = "New project not yet implemented";
+                    }
+                    if (ImGui::MenuItem("Open Project...")) {
+                        status = "Open project not yet implemented";
+                    }
                     ImGui::Separator();
                     ImGui::MenuItem("Recent Projects");
                     if (ImGui::BeginMenu("")) {}
                     ImGui::EndMenu();
                     ImGui::Separator();
-                    ImGui::MenuItem("Project Settings...");
+                    if (ImGui::MenuItem("Project Settings...")) {
+                        status = "Project settings not yet implemented";
+                    }
                 }
                 ImGui::EndMenu();
                 ImGui::PopStyleColor(7);
@@ -1614,12 +1620,22 @@ void Application::Run() {
                 ImGui::MenuItem("Undo", "Ctrl+Z", nullptr, false);
                 ImGui::MenuItem("Redo", "Ctrl+Y", nullptr, false);
                 ImGui::Separator();
-                ImGui::MenuItem("Cut", "Ctrl+X", nullptr, false);
-                ImGui::MenuItem("Copy", "Ctrl+C", nullptr, false);
-                ImGui::MenuItem("Paste", "Ctrl+V", nullptr, false);
+                if (ImGui::MenuItem("Cut", "Ctrl+X", nullptr, false)) {
+                    status = "Cut not yet implemented";
+                }
+                if (ImGui::MenuItem("Copy", "Ctrl+C", nullptr, false)) {
+                    status = "Copy not yet implemented";
+                }
+                if (ImGui::MenuItem("Paste", "Ctrl+V", nullptr, false)) {
+                    status = "Paste not yet implemented";
+                }
                 ImGui::Separator();
-                ImGui::MenuItem("Delete", "Del", nullptr, false);
-                ImGui::MenuItem("Select All", "Ctrl+A", nullptr, false);
+                if (ImGui::MenuItem("Delete", "Del", nullptr, false)) {
+                    status = "Delete not yet implemented";
+                }
+                if (ImGui::MenuItem("Select All", "Ctrl+A", nullptr, false)) {
+                    status = "Select All not yet implemented";
+                }
 
                 ImGui::PopStyleColor(4);
                 ImGui::EndMenu();
@@ -1953,8 +1969,13 @@ void Application::Run() {
         ImGui::PopStyleColor();  // Pop ChildBg
 
         // --- Editor UI -------------------------------------------------------
+        // Use the new EditorUI system for complete collapsible/resizable panels
+        // The old layout code is disabled to avoid conflicts; re-enable if needed
         m_editor.Draw();
-
+        
+        // Old layout code disabled - EditorUI::Draw() handles all panels
+        // Uncomment below to use legacy layout system
+        /*
         // --- Split workspace ------------------------------------------------
         const ImVec2 available = ImGui::GetContentRegionAvail();
         const float splitterWidth = 5.0f;
@@ -1976,6 +1997,7 @@ void Application::Run() {
 
         if (showOutliner) {
         ImGui::BeginChild("Outliner", ImVec2(leftWidth, workHeight), true);
+        ...
         const std::string objectCount = std::to_string(m_scene.GetObjects().size()) + " OBJECTS";
         DrawPanelHeading("OUTLINER", objectCount.c_str());
         ImGui::SameLine();
