@@ -12,7 +12,7 @@
 
 [Quick start](#-quick-start) · [Controls](#-controls) · [Lua scripting](#-lua-scripting) · [Documentation](#-documentation) · [API reference](docs/api/index.md)
 
-<img src="docs/assets/editor.png" alt="Editor window with Outliner, Scene View, Inspector and Content Browser" width="100%">
+<img src="docs/assets/editor.png" alt="Editor window with Scene View, Explorer, Properties and Content Browser" width="100%">
 
 </div>
 
@@ -21,7 +21,7 @@
 | | |
 |---|---|
 | 🧊 **Scene editing** | Create, select, rename and delete empties, cubes, spheres and planes |
-| 🎯 **Transform gizmos** | Drag the red, green or blue axis, or type values in the Inspector |
+| 🎯 **Transform gizmos** | Drag the red, green or blue axis, or type values in Properties |
 | 🧩 **Components** | Mesh Renderer, Camera, Light, Rigid Body and Collider |
 | 📜 **Lua gameplay** | Attach scripts, edit them in the built-in editor, then Play, Pause or Stop |
 | 🗂️ **Project browser** | Folder tree, search, breadcrumbs, scene and folder creation |
@@ -140,7 +140,7 @@ Start at the [documentation home](docs/index.md).
 | Topic | Pages |
 |---|---|
 | Getting started | [Overview](docs/getting-started/index.md) · [Installation](docs/getting-started/installation.md) · [Build and run](docs/getting-started/building.md) · [First scene](docs/getting-started/first-scene.md) |
-| Editor | [Overview](docs/editor/index.md) · [Scene and viewport](docs/editor/scene-workflow.md) · [Hierarchy and Inspector](docs/editor/panels.md) · [Project browser](docs/editor/project-browser.md) · [Preferences](docs/editor/preferences.md) · [Shortcuts](docs/editor/shortcuts.md) |
+| Editor | [Overview](docs/editor/index.md) · [Scene and viewport](docs/editor/scene-workflow.md) · [Explorer and Properties](docs/editor/panels.md) · [Project browser](docs/editor/project-browser.md) · [Preferences](docs/editor/preferences.md) · [Shortcuts](docs/editor/shortcuts.md) |
 | Lua scripting | [Overview](docs/scripting/index.md) · [Lua essentials](docs/scripting/lua-basics.md) · [Lifecycle](docs/scripting/lifecycle.md) · [Examples](docs/scripting/examples.md) · [Debugging](docs/scripting/debugging.md) |
 | Engine | [Architecture](docs/engine/index.md) · [Objects and transforms](docs/engine/objects-and-transforms.md) · [Components](docs/engine/components.md) · [Rendering](docs/engine/rendering.md) · [Serialization](docs/engine/serialization.md) · [Status and limitations](docs/engine/status-and-limitations.md) |
 | Development | [Developer guide](docs/development/index.md) · [Project structure](docs/development/project-structure.md) · [Adding components](docs/development/adding-components.md) · [Editor functionality](docs/development/editor-integration.md) · [Customization](docs/development/customization.md) · [Testing](docs/development/testing.md) · [Source map](docs/development/source-maintenance.md) |
@@ -160,7 +160,7 @@ npm run docs:dev
 | Working | Not yet |
 |---|---|
 | Scene editing and transforms | Physics simulation and collision callbacks |
-| Component data and Inspector | Lights and shadows on materials |
+| Component data and Properties panel | Lights and shadows on materials |
 | JSON save and load | Rendering through scene cameras |
 | Lua scripts with Play / Pause / Stop | Audio |
 | Editor camera and preferences | Undo / redo (menu items are disabled) |

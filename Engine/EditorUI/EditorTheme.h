@@ -12,18 +12,18 @@ enum class ThemeMode {
 /// Color arrays contain normalized red, green, and blue components.
 struct ThemeSettings {
     ThemeMode mode = ThemeMode::Dark;
-    float accent[3] = {0.53f, 0.78f, 0.96f};
+    float accent[3] = {0.0f, 0.635f, 1.0f};
     bool useCustomColors = false;
-    float mainBackground[3] = {0.09f, 0.02f, 0.16f};
-    float panelBackground[3] = {0.12f, 0.05f, 0.18f};
-    float secondaryBackground[3] = {0.16f, 0.08f, 0.22f};
-    float text[3] = {0.95f, 0.96f, 0.98f};
-    float border[3] = {0.30f, 0.32f, 0.38f};
+    float mainBackground[3] = {0.180f, 0.180f, 0.180f};
+    float panelBackground[3] = {0.180f, 0.180f, 0.180f};
+    float secondaryBackground[3] = {0.145f, 0.145f, 0.145f};
+    float text[3] = {0.80f, 0.80f, 0.80f};
+    float border[3] = {0.133f, 0.133f, 0.133f};
 };
 
 void ApplyTheme(const ThemeSettings& settings);
 /// @brief Draws a draggable editor panel splitter and updates the target size.
 bool DrawSplitter(const char* id, bool vertical, float* size, float minimum,
-    float maximum, float thickness = 5.0f, float length = -1.0f);
+    float maximum, float thickness = 5.0f, float length = -1.0f, float direction = 1.0f);
 
 }

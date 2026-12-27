@@ -121,6 +121,15 @@ if(BUILD_TESTING)
     target_link_libraries(SceneSerializerTests PRIVATE lua)
     add_test(NAME SceneSerializerTests COMMAND SceneSerializerTests)
 
+    add_executable(GizmoMathTests
+        Tests/GizmoMathTests.cpp
+    )
+    target_include_directories(GizmoMathTests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${raylib_SOURCE_DIR}/src
+    )
+    add_test(NAME GizmoMathTests COMMAND GizmoMathTests)
+
     add_executable(EditorPreferencesTests
         Tests/EditorPreferencesTests.cpp
         Engine/EditorUI/EditorPreferences.cpp

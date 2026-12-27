@@ -1,4 +1,5 @@
 #include "Engine/Core/Application.h"
+#include "Engine/Core/GizmoMath.h"
 #include "Engine/EditorUI/EditorPreferences.h"
 #include "Engine/EditorUI/EditorTheme.h"
 #include "Engine/EditorUI/LuaScriptWorkspace.h"
@@ -274,12 +275,6 @@ struct GizmoHit {
     float distance = 0.0f;
 };
 
-Vector3 AxisVector(int axis) {
-    if (axis == 0) return {1.0f, 0.0f, 0.0f};
-    if (axis == 1) return {0.0f, 1.0f, 0.0f};
-    return {0.0f, 0.0f, 1.0f};
-}
-
 Color AxisColor(int axis) {
     if (axis == 0) return RED;
     if (axis == 1) return GREEN;
@@ -300,17 +295,19 @@ float DistanceToSegment(Vector2 point, Vector2 start, Vector2 end) {
     return Vector2Length(Vector2Subtract(point, closest));
 }
 
-GizmoHit PickGizmoAxis(GizmoMode mode, Vector3 position, float size,
+GizmoHit PickGizmoAxis(GizmoMode mode, const GameObject& object, float size,
     Camera3D camera, int width, int height, Vector2 mouse) {
     GizmoHit hit{-1, 12.0f};
+    const Vector3 position = object.transform.position;
+    const float radius = GizmoRingRadius(object, size);
 
     for (int axis = 0; axis < 3; ++axis) {
         if (mode != GizmoMode::Rotate) {
-            const Vector3 direction = AxisVector(axis);
-            const Vector2 start = GetWorldToScreenEx(
-                Vector3Add(position, Vector3Scale(direction, size * 0.18f)), camera, width, height);
-            const Vector2 end = GetWorldToScreenEx(
-                Vector3Add(position, Vector3Scale(direction, size)), camera, width, height);
+            const GizmoAxis gizmo = GetGizmoAxis(object, mode == GizmoMode::Scale, axis);
+            const Vector2 start = GetWorldToScreenEx(Vector3Add(position,
+                Vector3Scale(gizmo.direction, gizmo.offset + size * 0.18f)), camera, width, height);
+            const Vector2 end = GetWorldToScreenEx(Vector3Add(position,
+                Vector3Scale(gizmo.direction, gizmo.offset + size)), camera, width, height);
             const float distance = DistanceToSegment(mouse, start, end);
             if (distance < hit.distance) hit = {axis, distance};
             continue;
@@ -322,14 +319,14 @@ GizmoHit PickGizmoAxis(GizmoMode mode, Vector3 position, float size,
             const float angle = (2.0f * PI * static_cast<float>(i)) / segments;
             Vector3 point = position;
             if (axis == 0) {
-                point.y += std::cos(angle) * size;
-                point.z += std::sin(angle) * size;
+                point.y += std::cos(angle) * radius;
+                point.z += std::sin(angle) * radius;
             } else if (axis == 1) {
-                point.x += std::cos(angle) * size;
-                point.z += std::sin(angle) * size;
+                point.x += std::cos(angle) * radius;
+                point.z += std::sin(angle) * radius;
             } else {
-                point.x += std::cos(angle) * size;
-                point.y += std::sin(angle) * size;
+                point.x += std::cos(angle) * radius;
+                point.y += std::sin(angle) * radius;
             }
 
             const Vector2 projected = GetWorldToScreenEx(point, camera, width, height);
@@ -346,24 +343,32 @@ GizmoHit PickGizmoAxis(GizmoMode mode, Vector3 position, float size,
 
 void DrawTransformGizmo(const GameObject& object, GizmoMode mode, float size) {
     const Vector3 position = object.transform.position;
-    if (mode == GizmoMode::Rotate) {
-        DrawCircle3D(position, size, {1, 0, 0}, 90.0f, RED);
-        DrawCircle3D(position, size, {0, 1, 0}, 90.0f, GREEN);
-        DrawCircle3D(position, size, {0, 0, 1}, 90.0f, BLUE);
-        return;
-    }
+    rlDrawRenderBatchActive();
+    rlDisableDepthTest();
 
-    for (int axis = 0; axis < 3; ++axis) {
-        const Vector3 direction = AxisVector(axis);
-        const Vector3 endpoint = Vector3Add(position, Vector3Scale(direction, size));
-        if (mode == GizmoMode::Translate) {
-            DrawCylinderEx(position, endpoint, size * 0.012f, size * 0.012f, 6, AxisColor(axis));
-            DrawSphere(endpoint, size * 0.045f, AxisColor(axis));
-        } else {
-            DrawLine3D(position, endpoint, AxisColor(axis));
-            DrawCube(endpoint, size * 0.09f, size * 0.09f, size * 0.09f, AxisColor(axis));
+    if (mode == GizmoMode::Rotate) {
+        const float radius = GizmoRingRadius(object, size);
+        DrawCircle3D(position, radius, {0, 1, 0}, 90.0f, RED);
+        DrawCircle3D(position, radius, {1, 0, 0}, 90.0f, GREEN);
+        DrawCircle3D(position, radius, {0, 0, 1}, 0.0f, BLUE);
+    } else {
+        for (int axis = 0; axis < 3; ++axis) {
+            const GizmoAxis gizmo = GetGizmoAxis(object, mode == GizmoMode::Scale, axis);
+            const Vector3 base = Vector3Add(position, Vector3Scale(gizmo.direction, gizmo.offset));
+            const Vector3 tip = Vector3Add(base, Vector3Scale(gizmo.direction, size));
+            if (mode == GizmoMode::Translate) {
+                const Vector3 neck = Vector3Add(base, Vector3Scale(gizmo.direction, size * 0.76f));
+                DrawCylinderEx(base, neck, size * 0.018f, size * 0.018f, 8, AxisColor(axis));
+                DrawCylinderEx(neck, tip, size * 0.075f, 0.0f, 16, AxisColor(axis));
+            } else {
+                DrawCylinderEx(base, tip, size * 0.012f, size * 0.012f, 8, AxisColor(axis));
+                DrawSphere(tip, size * 0.075f, AxisColor(axis));
+            }
         }
     }
+
+    rlDrawRenderBatchActive();
+    rlEnableDepthTest();
 }
 
 std::uint64_t PickSceneObject(const Scene& scene, Camera3D camera,
@@ -789,8 +794,8 @@ void DrawSceneObject(const GameObject& object, bool selected, bool wireframe) {
     rlScalef(scale.x, scale.y, scale.z);
 
     if (object.hasMeshRenderer && object.meshRenderer.enabled) {
-        const Color color = selected ? Color{235, 174, 99, 255} : object.meshRenderer.tint;
-        const Color outline = selected ? Color{255, 215, 150, 255} : Color{43, 52, 65, 255};
+        const Color color = object.meshRenderer.tint;
+        const Color outline = selected ? Color{0, 162, 255, 255} : Color{43, 52, 65, 255};
         switch (object.type) {
         case ObjectType::Cube:
             if (!wireframe) DrawCube({0.0f, 0.0f, 0.0f}, 1.0f, 1.0f, 1.0f, color);
@@ -985,7 +990,7 @@ void Application::Run() {
     const bool preferencesLoaded = EditorUI::LoadPreferences(editorPreferences, preferencesError);
     auto& themeSettings = editorPreferences.theme;
     auto& layoutSettings = editorPreferences.layout;
-    float& outlinerWidth = layoutSettings.outlinerWidth;
+    float& explorerHeight = layoutSettings.explorerHeight;
     float& inspectorWidth = layoutSettings.inspectorWidth;
     float& bottomHeight = layoutSettings.bottomHeight;
     float& assetTileSize = layoutSettings.assetTileSize;
@@ -1023,7 +1028,7 @@ void Application::Run() {
     double preferencesChangedAt = 0.0;
     double lastPreferencesSaveAttempt = 0.0;
     const auto resetLayout = [&]() {
-        outlinerWidth = 255.0f;
+        explorerHeight = 300.0f;
         inspectorWidth = 310.0f;
         bottomHeight = 230.0f;
         showOutliner = true;
@@ -1378,7 +1383,7 @@ void Application::Run() {
         }
 
         BeginDrawing();
-        ClearBackground(Color{14, 17, 22, 255});
+        ClearBackground(Color{46, 46, 46, 255});
 
         // --- ImGui host and menu bar ---------------------------------------
         rlImGuiBegin();
@@ -1440,8 +1445,8 @@ void Application::Run() {
             if (ImGui::BeginMenu("View")) {
                 ImGui::MenuItem("Wireframe", nullptr, &wireframe);
                 ImGui::Separator();
-                ImGui::MenuItem("World Outliner", nullptr, &showOutliner);
-                ImGui::MenuItem("Inspector", nullptr, &showInspector);
+                ImGui::MenuItem("Explorer", nullptr, &showOutliner);
+                ImGui::MenuItem("Properties", nullptr, &showInspector);
                 ImGui::MenuItem("Bottom Panel", nullptr, &showBottomPanel);
                 if (ImGui::BeginMenu("Theme")) {
                     if (ImGui::MenuItem("Dark", nullptr, themeSettings.mode == EditorUI::ThemeMode::Dark)) {
@@ -1528,8 +1533,8 @@ void Application::Run() {
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Window")) {
-                ImGui::MenuItem("World Outliner", nullptr, &showOutliner);
-                ImGui::MenuItem("Inspector", nullptr, &showInspector);
+                ImGui::MenuItem("Explorer", nullptr, &showOutliner);
+                ImGui::MenuItem("Properties", nullptr, &showInspector);
                 if (ImGui::MenuItem("Content Browser")) {
                     showBottomPanel = true;
                     bottomTab = 0;
@@ -1639,10 +1644,10 @@ void Application::Run() {
         ImGui::GetWindowDrawList()->AddRectFilled(
             brandPosition, ImVec2(brandPosition.x + 3.0f,
                 brandPosition.y + ImGui::GetTextLineHeight()),
-            IM_COL32(210, 145, 73, 255), 1.0f);
+            ImGui::GetColorU32(ImGuiCol_CheckMark), 1.0f);
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 8.0f);
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImVec4(0.91f, 0.92f, 0.93f, 1.0f), "GAME ENGINE");
+        ImGui::TextUnformatted("GAME ENGINE");
         ImGui::SameLine();
         ImGui::TextDisabled("/");
         ImGui::SameLine();
@@ -1661,13 +1666,9 @@ void Application::Run() {
         ImGui::EndChild();
 
         ImGui::BeginChild("Toolbar", ImVec2(0, 43), true);
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.36f, 0.24f, 0.13f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.47f, 0.31f, 0.16f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.57f, 0.37f, 0.18f, 1.0f));
         if (ImGui::Button(sceneDirty ? "Save *" : "Save", ImVec2(76, 0))) {
             saveScene(m_sceneFilePath.empty() ? DefaultScenePath : m_sceneFilePath);
         }
-        ImGui::PopStyleColor(3);
         ImGui::SameLine();
         ImGui::BeginDisabled();
         ImGui::Button("Undo", ImVec2(54, 0));
@@ -1681,7 +1682,7 @@ void Application::Run() {
             const bool active = selectMode;
             if (active) {
                 ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
-                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_CheckMark]);
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
             }
             if (ImGui::Button("Select", ImVec2(72, 0))) selectMode = true;
             if (active) ImGui::PopStyleColor(2);
@@ -1693,7 +1694,7 @@ void Application::Run() {
             const bool active = !selectMode && gizmoMode == mode;
             if (active) {
                 ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyle().Colors[ImGuiCol_ButtonActive]);
-                ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_CheckMark]);
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
             }
             if (ImGui::Button(label, ImVec2(72, 0))) {
                 gizmoMode = mode;
@@ -1750,228 +1751,19 @@ void Application::Run() {
         // --- Split workspace ------------------------------------------------
         const ImVec2 available = ImGui::GetContentRegionAvail();
         const float splitterWidth = 5.0f;
-        const float outlinerMaxWidth = std::max(190.0f, std::min(360.0f, available.x * 0.34f));
-        const float inspectorMaxWidth = std::max(230.0f, std::min(400.0f, available.x * 0.38f));
+        const bool showRightColumn = showOutliner || showInspector;
+        const float columnMaxWidth = std::max(230.0f, std::min(460.0f, available.x * 0.38f));
         const float bottomMaxHeight = std::max(155.0f, std::min(420.0f, available.y * 0.55f));
-        outlinerWidth = std::clamp(outlinerWidth, 190.0f, outlinerMaxWidth);
-        inspectorWidth = std::clamp(inspectorWidth, 230.0f, inspectorMaxWidth);
+        inspectorWidth = std::clamp(inspectorWidth, 230.0f, columnMaxWidth);
         bottomHeight = std::clamp(bottomHeight, 155.0f, bottomMaxHeight);
-        const float leftWidth = showOutliner ? outlinerWidth : 0.0f;
-        const float rightWidth = showInspector ? inspectorWidth : 0.0f;
+        const float rightWidth = showRightColumn ? inspectorWidth : 0.0f;
         const float horizontalSplitterHeight = showBottomPanel ? 5.0f : 0.0f;
         const float browserHeight = showBottomPanel ? bottomHeight : 0.0f;
-        const int visibleVerticalSplitters = static_cast<int>(showOutliner) + static_cast<int>(showInspector);
         const float workHeight = std::max(120.0f,
             available.y - browserHeight - horizontalSplitterHeight);
         const float centerWidth = std::max(100.0f,
-            available.x - leftWidth - rightWidth - splitterWidth * visibleVerticalSplitters);
+            available.x - rightWidth - (showRightColumn ? splitterWidth : 0.0f));
 
-        if (showOutliner) {
-        ImGui::BeginChild("Outliner", ImVec2(leftWidth, workHeight), true);
-        const std::string objectCount = std::to_string(m_scene.GetObjects().size()) + " OBJECTS";
-        DrawPanelHeading("OUTLINER", objectCount.c_str());
-        ImGui::SameLine();
-        const float headerWidth = ImGui::GetContentRegionAvail().x;
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + headerWidth - 30.0f);
-        if (ImGui::SmallButton("+")) ImGui::OpenPopup("Add Object");
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Add object");
-        if (ImGui::BeginPopup("Add Object")) {
-            const auto addObject = [&](ObjectType type, const char* name) {
-                GameObject& object = m_scene.CreateObject(type, name);
-                m_selectedObjectId = object.id;
-                sceneDirty = true;
-                status = std::string("Created ") + name;
-                ImGui::CloseCurrentPopup();
-            };
-            if (ImGui::MenuItem("Empty Object")) addObject(ObjectType::Empty, "Empty Object");
-            if (ImGui::MenuItem("Cube")) addObject(ObjectType::Cube, "Cube");
-            if (ImGui::MenuItem("Sphere")) addObject(ObjectType::Sphere, "Sphere");
-            if (ImGui::MenuItem("Plane")) addObject(ObjectType::Plane, "Plane");
-            ImGui::EndPopup();
-        }
-
-        ImGui::SetNextItemWidth(-1.0f);
-        ImGui::InputTextWithHint("##HierarchySearch", "Search", hierarchySearch, IM_ARRAYSIZE(hierarchySearch));
-
-        std::string lowerSearch = hierarchySearch;
-        std::transform(lowerSearch.begin(), lowerSearch.end(), lowerSearch.begin(),
-            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-
-        const bool sceneOpen = IconTreeNode("##SceneRoot",
-            ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanFullWidth,
-            Icon::Folder, m_scene.GetName().c_str());
-        if (ImGui::IsItemClicked()) m_selectedObjectId = 0;
-        if (ImGui::IsItemHovered()) {
-            ImGui::SameLine();
-            ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 28.0f);
-            if (ImGui::SmallButton("+##SceneRoot")) ImGui::OpenPopup("SceneRootAdd");
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Add Lua script");
-        }
-        if (ImGui::BeginPopup("SceneRootAdd")) {
-            if (ImGui::MenuItem("Lua Script")) createLuaScript(0, {});
-            ImGui::EndPopup();
-        }
-        if (sceneOpen) {
-            if (m_selectedObjectId != 0 &&
-                !ImGui::GetIO().WantTextInput &&
-                IsKeyPressed(KEY_F2)) {
-                if (GameObject* selected = m_scene.FindObject(m_selectedObjectId)) {
-                    pendingRenameObjectId = selected->id;
-                    std::snprintf(pendingRenameObjectName,
-                        sizeof(pendingRenameObjectName), "%s", selected->name.c_str());
-                    ImGui::OpenPopup("Rename Object");
-                }
-            }
-            for (const GameObject& object : m_scene.GetObjects()) {
-                std::string lowerName = object.name;
-                std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(),
-                    [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-                if (!lowerSearch.empty() && lowerName.find(lowerSearch) == std::string::npos) continue;
-
-                Icon objectIcon = Icon::Empty;
-                if (object.type == ObjectType::Cube) objectIcon = Icon::Cube;
-                else if (object.type == ObjectType::Sphere) objectIcon = Icon::Sphere;
-                else if (object.type == ObjectType::Plane) objectIcon = Icon::Plane;
-
-                const std::string nodeId = "##Object" + std::to_string(object.id);
-                ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_SpanFullWidth |
-                    (object.id == m_selectedObjectId ? ImGuiTreeNodeFlags_Selected : 0);
-                if (!object.hasScript) {
-                    nodeFlags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-                } else {
-                    nodeFlags |= ImGuiTreeNodeFlags_DefaultOpen;
-                }
-                const bool objectOpen = IconTreeNode(
-                    nodeId.c_str(), nodeFlags, objectIcon, object.name.c_str());
-                if (ImGui::IsItemClicked()) m_selectedObjectId = object.id;
-                if (objectOpen && object.hasScript) {
-                    std::filesystem::path scriptPath;
-                    if (!object.script.sourcePath.empty()) {
-                        scriptPath = resolveScriptPath(object.script.sourcePath);
-                    }
-                    const std::string scriptName = scriptPath.empty()
-                        ? "Lua Script"
-                        : scriptPath.filename().string();
-                    const std::string scriptNodeId =
-                        "##ObjectLuaScript" + std::to_string(object.id);
-                    IconTreeNode(scriptNodeId.c_str(),
-                        ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen |
-                        ImGuiTreeNodeFlags_SpanFullWidth,
-                        Icon::Code, scriptName.c_str());
-                    if (ImGui::IsItemClicked()) {
-                        m_selectedObjectId = object.id;
-                        if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
-                            openSceneScript(*mutableObject);
-                        }
-                    }
-                    if (ImGui::IsItemHovered()) {
-                        ImGui::SetTooltip("Open Lua script");
-                    }
-                    if (ImGui::BeginPopupContextItem(
-                            ("ObjectLuaScriptContext" + std::to_string(object.id)).c_str())) {
-                        if (ImGui::MenuItem("Open Script")) {
-                            m_selectedObjectId = object.id;
-                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
-                                openSceneScript(*mutableObject);
-                            }
-                        }
-                        if (ImGui::MenuItem("Rename Script")) {
-                            pendingRenameScriptPath = scriptPath;
-                            const std::string baseName = scriptPath.empty()
-                                ? "Lua Script"
-                                : scriptPath.stem().string();
-                            std::snprintf(pendingRenameScriptName,
-                                sizeof(pendingRenameScriptName), "%s", baseName.c_str());
-                            ImGui::OpenPopup("Rename Lua Script");
-                        }
-                        if (!isPlaying && ImGui::MenuItem("Remove Lua Script")) {
-                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
-                                mutableObject->hasScript = false;
-                                sceneDirty = true;
-                                status = "Removed Lua script";
-                            }
-                        }
-                        ImGui::EndPopup();
-                    }
-                }
-                if (objectOpen && object.hasScript) ImGui::TreePop();
-
-                if (ImGui::BeginPopupContextItem(("ObjectContext" + std::to_string(object.id)).c_str())) {
-                    if (ImGui::MenuItem("Rename")) {
-                        pendingRenameObjectId = object.id;
-                        std::snprintf(pendingRenameObjectName,
-                            sizeof(pendingRenameObjectName), "%s", object.name.c_str());
-                        ImGui::OpenPopup("Rename Object");
-                    }
-                    if (!object.hasScript && ImGui::MenuItem("Add Lua Script")) {
-                        m_selectedObjectId = object.id;
-                        createLuaScript(object.id, {});
-                    } else if (object.hasScript) {
-                        if (ImGui::MenuItem("Open Lua Script")) {
-                            m_selectedObjectId = object.id;
-                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
-                                openSceneScript(*mutableObject);
-                            }
-                        }
-                        if (!isPlaying && ImGui::MenuItem("Remove Lua Script")) {
-                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
-                                mutableObject->hasScript = false;
-                                sceneDirty = true;
-                                status = "Removed Lua script";
-                            }
-                        }
-                    }
-                    ImGui::Separator();
-                    if (ImGui::MenuItem("Duplicate")) pendingHierarchyDuplicateId = object.id;
-                    if (ImGui::MenuItem("Delete")) pendingHierarchyDeleteId = object.id;
-                    ImGui::EndPopup();
-                }
-            }
-
-            if (pendingHierarchyDuplicateId != 0) {
-                const GameObject* source = m_scene.FindObject(pendingHierarchyDuplicateId);
-                if (source != nullptr) {
-                    const GameObject sourceCopy = *source;
-                    GameObject& copy = m_scene.CreateObject(sourceCopy.type, sourceCopy.name + " Copy");
-                    copy.transform = sourceCopy.transform;
-                    copy.transform.position.x += 1.0f;
-                    copy.hasMeshRenderer = sourceCopy.hasMeshRenderer;
-                    copy.meshRenderer = sourceCopy.meshRenderer;
-                    copy.hasCamera = sourceCopy.hasCamera;
-                    copy.camera = sourceCopy.camera;
-                    copy.hasLight = sourceCopy.hasLight;
-                    copy.light = sourceCopy.light;
-                    copy.hasRigidBody = sourceCopy.hasRigidBody;
-                    copy.rigidBody = sourceCopy.rigidBody;
-                    copy.hasCollider = sourceCopy.hasCollider;
-                    copy.collider = sourceCopy.collider;
-                    copy.hasScript = sourceCopy.hasScript;
-                    copy.script = sourceCopy.script;
-                    m_selectedObjectId = copy.id;
-                    sceneDirty = true;
-                }
-                pendingHierarchyDuplicateId = 0;
-            }
-            if (pendingHierarchyDeleteId != 0) {
-                const GameObject* target = m_scene.FindObject(pendingHierarchyDeleteId);
-                if (target != nullptr) {
-                    status = "Deleted " + target->name;
-                    m_scene.RemoveObject(pendingHierarchyDeleteId);
-                    if (m_selectedObjectId == pendingHierarchyDeleteId) m_selectedObjectId = 0;
-                    sceneDirty = true;
-                }
-                pendingHierarchyDeleteId = 0;
-            }
-
-            ImGui::TreePop();
-        }
-        ImGui::EndChild();
-        ImGui::SameLine(0.0f, 0.0f);
-        EditorUI::DrawSplitter("Outliner splitter", true, &outlinerWidth,
-            190.0f, outlinerMaxWidth, splitterWidth, workHeight);
-        }
-
-        if (showOutliner) ImGui::SameLine(0.0f, 0.0f);
         ImGui::BeginChild("Center", ImVec2(centerWidth, workHeight), true);
         // The center workspace switches between Scene View and Lua Script content.
         ImGui::BeginChild("CenterTabs", ImVec2(0.0f, 29.0f), false);
@@ -2264,11 +2056,14 @@ void Application::Run() {
                         std::round(*rotation[activeGizmoAxis] / 15.0f) * 15.0f;
                 }
             } else {
+                const GizmoAxis gizmo = GetGizmoAxis(*selectedObject,
+                    gizmoMode == GizmoMode::Scale, activeGizmoAxis);
+                const Vector3 base = Vector3Add(selectedObject->transform.position,
+                    Vector3Scale(gizmo.direction, gizmo.offset));
                 const Vector2 center = GetWorldToScreenEx(
-                    selectedObject->transform.position, camera, viewportWidth, viewportHeight);
+                    base, camera, viewportWidth, viewportHeight);
                 const Vector2 endpoint = GetWorldToScreenEx(
-                    Vector3Add(selectedObject->transform.position,
-                        Vector3Scale(AxisVector(activeGizmoAxis), gizmoSize)),
+                    Vector3Add(base, Vector3Scale(gizmo.direction, gizmoSize)),
                     camera, viewportWidth, viewportHeight);
                 Vector2 screenAxis = Vector2Subtract(endpoint, center);
                 const float screenLength = std::max(1.0f, Vector2Length(screenAxis));
@@ -2278,7 +2073,7 @@ void Application::Run() {
                 if (gizmoMode == GizmoMode::Translate) {
                     selectedObject->transform.position = Vector3Add(
                         selectedObject->transform.position,
-                        Vector3Scale(AxisVector(activeGizmoAxis), worldDelta));
+                        Vector3Scale(gizmo.direction, worldDelta));
                     if (gridSnapping) {
                         Vector3& position = selectedObject->transform.position;
                         position.x = std::round(position.x);
@@ -2292,7 +2087,7 @@ void Application::Run() {
                         &selectedObject->transform.scale.z
                     };
                     *scale[activeGizmoAxis] = std::max(0.01f,
-                        *scale[activeGizmoAxis] + worldDelta);
+                        *scale[activeGizmoAxis] + worldDelta * 2.0f);
                 }
             }
             previousGizmoMouse = {mouse.x, mouse.y};
@@ -2302,7 +2097,7 @@ void Application::Run() {
             selectedObject = m_scene.FindObject(m_selectedObjectId);
             if (selectedObject != nullptr && !selectMode && showGizmos) {
                 const GizmoHit gizmoHit = PickGizmoAxis(gizmoMode,
-                    selectedObject->transform.position, gizmoSize,
+                    *selectedObject, gizmoSize,
                     camera, viewportWidth, viewportHeight, viewportMouse);
                 if (gizmoHit.axis >= 0) {
                     activeGizmoAxis = gizmoHit.axis;
@@ -2339,7 +2134,7 @@ void Application::Run() {
         }
 
         BeginTextureMode(viewportTexture);
-        ClearBackground(Color{42, 45, 52, 255});
+        ClearBackground(Color{56, 56, 58, 255});
         BeginMode3D(camera);
         if (showGrid) {
             DrawEditorGrid();
@@ -2409,19 +2204,233 @@ void Application::Run() {
         }
         ImGui::EndChild();
 
+        if (showRightColumn) {
+        ImGui::SameLine(0.0f, 0.0f);
+        EditorUI::DrawSplitter("Right column splitter", true, &inspectorWidth,
+            230.0f, columnMaxWidth, splitterWidth, workHeight, -1.0f);
+        ImGui::SameLine(0.0f, 0.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+        ImGui::BeginChild("RightColumn", ImVec2(rightWidth, workHeight), false);
+        ImGui::PopStyleVar();
+
+        if (showOutliner) {
+        const float explorerMaxHeight = std::max(120.0f, workHeight - 160.0f);
+        explorerHeight = std::clamp(explorerHeight, 120.0f, explorerMaxHeight);
+        ImGui::BeginChild("Outliner", ImVec2(0.0f, showInspector ? explorerHeight : 0.0f), true);
+        const std::string objectCount = std::to_string(m_scene.GetObjects().size()) + " OBJECTS";
+        DrawPanelHeading("EXPLORER", objectCount.c_str());
+        ImGui::SameLine();
+        const float headerWidth = ImGui::GetContentRegionAvail().x;
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + headerWidth - 30.0f);
+        if (ImGui::SmallButton("+")) ImGui::OpenPopup("Add Object");
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Add object");
+        if (ImGui::BeginPopup("Add Object")) {
+            const auto addObject = [&](ObjectType type, const char* name) {
+                GameObject& object = m_scene.CreateObject(type, name);
+                m_selectedObjectId = object.id;
+                sceneDirty = true;
+                status = std::string("Created ") + name;
+                ImGui::CloseCurrentPopup();
+            };
+            if (ImGui::MenuItem("Empty Object")) addObject(ObjectType::Empty, "Empty Object");
+            if (ImGui::MenuItem("Cube")) addObject(ObjectType::Cube, "Cube");
+            if (ImGui::MenuItem("Sphere")) addObject(ObjectType::Sphere, "Sphere");
+            if (ImGui::MenuItem("Plane")) addObject(ObjectType::Plane, "Plane");
+            ImGui::EndPopup();
+        }
+
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::InputTextWithHint("##HierarchySearch", "Search", hierarchySearch, IM_ARRAYSIZE(hierarchySearch));
+
+        std::string lowerSearch = hierarchySearch;
+        std::transform(lowerSearch.begin(), lowerSearch.end(), lowerSearch.begin(),
+            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+
+        const bool sceneOpen = IconTreeNode("##SceneRoot",
+            ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanFullWidth,
+            Icon::Folder, m_scene.GetName().c_str());
+        if (ImGui::IsItemClicked()) m_selectedObjectId = 0;
+        if (ImGui::IsItemHovered()) {
+            ImGui::SameLine();
+            ImGui::SetCursorPosX(ImGui::GetWindowWidth() - 28.0f);
+            if (ImGui::SmallButton("+##SceneRoot")) ImGui::OpenPopup("SceneRootAdd");
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Add Lua script");
+        }
+        if (ImGui::BeginPopup("SceneRootAdd")) {
+            if (ImGui::MenuItem("Lua Script")) createLuaScript(0, {});
+            ImGui::EndPopup();
+        }
+        if (sceneOpen) {
+            if (m_selectedObjectId != 0 &&
+                !ImGui::GetIO().WantTextInput &&
+                IsKeyPressed(KEY_F2)) {
+                if (GameObject* selected = m_scene.FindObject(m_selectedObjectId)) {
+                    pendingRenameObjectId = selected->id;
+                    std::snprintf(pendingRenameObjectName,
+                        sizeof(pendingRenameObjectName), "%s", selected->name.c_str());
+                    ImGui::OpenPopup("Rename Object");
+                }
+            }
+            for (const GameObject& object : m_scene.GetObjects()) {
+                std::string lowerName = object.name;
+                std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(),
+                    [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                if (!lowerSearch.empty() && lowerName.find(lowerSearch) == std::string::npos) continue;
+
+                Icon objectIcon = Icon::Empty;
+                if (object.type == ObjectType::Cube) objectIcon = Icon::Cube;
+                else if (object.type == ObjectType::Sphere) objectIcon = Icon::Sphere;
+                else if (object.type == ObjectType::Plane) objectIcon = Icon::Plane;
+
+                const std::string nodeId = "##Object" + std::to_string(object.id);
+                ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_SpanFullWidth |
+                    (object.id == m_selectedObjectId ? ImGuiTreeNodeFlags_Selected : 0);
+                if (!object.hasScript) {
+                    nodeFlags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+                } else {
+                    nodeFlags |= ImGuiTreeNodeFlags_DefaultOpen;
+                }
+                const bool objectOpen = IconTreeNode(
+                    nodeId.c_str(), nodeFlags, objectIcon, object.name.c_str());
+                if (ImGui::IsItemClicked()) m_selectedObjectId = object.id;
+                if (objectOpen && object.hasScript) {
+                    std::filesystem::path scriptPath;
+                    if (!object.script.sourcePath.empty()) {
+                        scriptPath = resolveScriptPath(object.script.sourcePath);
+                    }
+                    const std::string scriptName = scriptPath.empty()
+                        ? "Lua Script"
+                        : scriptPath.filename().string();
+                    const std::string scriptNodeId =
+                        "##ObjectLuaScript" + std::to_string(object.id);
+                    IconTreeNode(scriptNodeId.c_str(),
+                        ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen |
+                        ImGuiTreeNodeFlags_SpanFullWidth,
+                        Icon::Code, scriptName.c_str());
+                    if (ImGui::IsItemClicked()) {
+                        m_selectedObjectId = object.id;
+                        if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
+                            openSceneScript(*mutableObject);
+                        }
+                    }
+                    if (ImGui::IsItemHovered()) {
+                        ImGui::SetTooltip("Open Lua script");
+                    }
+                    if (ImGui::BeginPopupContextItem(
+                            ("ObjectLuaScriptContext" + std::to_string(object.id)).c_str())) {
+                        if (ImGui::MenuItem("Open Script")) {
+                            m_selectedObjectId = object.id;
+                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
+                                openSceneScript(*mutableObject);
+                            }
+                        }
+                        if (ImGui::MenuItem("Rename Script")) {
+                            pendingRenameScriptPath = scriptPath;
+                            const std::string baseName = scriptPath.empty()
+                                ? "Lua Script"
+                                : scriptPath.stem().string();
+                            std::snprintf(pendingRenameScriptName,
+                                sizeof(pendingRenameScriptName), "%s", baseName.c_str());
+                            ImGui::OpenPopup("Rename Lua Script");
+                        }
+                        if (!isPlaying && ImGui::MenuItem("Remove Lua Script")) {
+                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
+                                mutableObject->hasScript = false;
+                                sceneDirty = true;
+                                status = "Removed Lua script";
+                            }
+                        }
+                        ImGui::EndPopup();
+                    }
+                }
+                if (objectOpen && object.hasScript) ImGui::TreePop();
+
+                if (ImGui::BeginPopupContextItem(("ObjectContext" + std::to_string(object.id)).c_str())) {
+                    if (ImGui::MenuItem("Rename")) {
+                        pendingRenameObjectId = object.id;
+                        std::snprintf(pendingRenameObjectName,
+                            sizeof(pendingRenameObjectName), "%s", object.name.c_str());
+                        ImGui::OpenPopup("Rename Object");
+                    }
+                    if (!object.hasScript && ImGui::MenuItem("Add Lua Script")) {
+                        m_selectedObjectId = object.id;
+                        createLuaScript(object.id, {});
+                    } else if (object.hasScript) {
+                        if (ImGui::MenuItem("Open Lua Script")) {
+                            m_selectedObjectId = object.id;
+                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
+                                openSceneScript(*mutableObject);
+                            }
+                        }
+                        if (!isPlaying && ImGui::MenuItem("Remove Lua Script")) {
+                            if (GameObject* mutableObject = m_scene.FindObject(object.id)) {
+                                mutableObject->hasScript = false;
+                                sceneDirty = true;
+                                status = "Removed Lua script";
+                            }
+                        }
+                    }
+                    ImGui::Separator();
+                    if (ImGui::MenuItem("Duplicate")) pendingHierarchyDuplicateId = object.id;
+                    if (ImGui::MenuItem("Delete")) pendingHierarchyDeleteId = object.id;
+                    ImGui::EndPopup();
+                }
+            }
+
+            if (pendingHierarchyDuplicateId != 0) {
+                const GameObject* source = m_scene.FindObject(pendingHierarchyDuplicateId);
+                if (source != nullptr) {
+                    const GameObject sourceCopy = *source;
+                    GameObject& copy = m_scene.CreateObject(sourceCopy.type, sourceCopy.name + " Copy");
+                    copy.transform = sourceCopy.transform;
+                    copy.transform.position.x += 1.0f;
+                    copy.hasMeshRenderer = sourceCopy.hasMeshRenderer;
+                    copy.meshRenderer = sourceCopy.meshRenderer;
+                    copy.hasCamera = sourceCopy.hasCamera;
+                    copy.camera = sourceCopy.camera;
+                    copy.hasLight = sourceCopy.hasLight;
+                    copy.light = sourceCopy.light;
+                    copy.hasRigidBody = sourceCopy.hasRigidBody;
+                    copy.rigidBody = sourceCopy.rigidBody;
+                    copy.hasCollider = sourceCopy.hasCollider;
+                    copy.collider = sourceCopy.collider;
+                    copy.hasScript = sourceCopy.hasScript;
+                    copy.script = sourceCopy.script;
+                    m_selectedObjectId = copy.id;
+                    sceneDirty = true;
+                }
+                pendingHierarchyDuplicateId = 0;
+            }
+            if (pendingHierarchyDeleteId != 0) {
+                const GameObject* target = m_scene.FindObject(pendingHierarchyDeleteId);
+                if (target != nullptr) {
+                    status = "Deleted " + target->name;
+                    m_scene.RemoveObject(pendingHierarchyDeleteId);
+                    if (m_selectedObjectId == pendingHierarchyDeleteId) m_selectedObjectId = 0;
+                    sceneDirty = true;
+                }
+                pendingHierarchyDeleteId = 0;
+            }
+
+            ImGui::TreePop();
+        }
+        ImGui::EndChild();
         if (showInspector) {
-        ImGui::SameLine(0.0f, 0.0f);
-        EditorUI::DrawSplitter("Inspector splitter", true, &inspectorWidth,
-            230.0f, inspectorMaxWidth, splitterWidth, workHeight);
-        ImGui::SameLine(0.0f, 0.0f);
-        ImGui::BeginChild("Details", ImVec2(rightWidth, workHeight), true);
-        DrawPanelHeading("INSPECTOR");
+            EditorUI::DrawSplitter("Explorer splitter", false, &explorerHeight,
+                120.0f, explorerMaxHeight);
+        }
+        }
+
+        if (showInspector) {
+        ImGui::BeginChild("Details", ImVec2(0.0f, 0.0f), true);
+        ImGui::PushStyleColor(ImGuiCol_Header, ImGui::GetStyle().Colors[ImGuiCol_Button]);
+        DrawPanelHeading("PROPERTIES");
         ImGui::Separator();
         GameObject* selectedObject = m_scene.FindObject(m_selectedObjectId);
         if (selectedObject == nullptr) {
             ImGui::Spacing();
             ImGui::TextDisabled("No object selected");
-            ImGui::TextWrapped("Choose an object in the Outliner or click one in the scene view.");
+            ImGui::TextWrapped("Choose an object in the Explorer or click one in the scene view.");
         } else {
             ImGui::TextColored(ImVec4(0.91f, 0.92f, 0.93f, 1.0f),
                 "%s", selectedObject->name.c_str());
@@ -2693,12 +2702,15 @@ void Application::Run() {
             }
             ImGui::PopStyleColor(3);
         }
+        ImGui::PopStyleColor();
+        ImGui::EndChild();
+        }
         ImGui::EndChild();
         }
 
         if (showBottomPanel) {
             EditorUI::DrawSplitter("Bottom panel splitter", false, &bottomHeight,
-                155.0f, bottomMaxHeight);
+                155.0f, bottomMaxHeight, 5.0f, -1.0f, -1.0f);
         }
 
         if (pendingScriptEditorOpen) pendingScriptEditorOpen = false;
