@@ -155,6 +155,7 @@ int main() {
     Engine::ScriptRuntime runtime(scriptedScene,
         [](const std::string& key) { return key == "W"; },
         [](const std::string& key) { return key == "SPACE"; },
+        [](const std::string&) { return false; },
         [&scriptLogs](const std::string& message) { scriptLogs.push_back(message); });
     if (!Check(runtime.Start(error), error.c_str())) return 1;
     if (!Check(scriptLogs.size() == 1 && scriptLogs.front() == "script started\t7",
