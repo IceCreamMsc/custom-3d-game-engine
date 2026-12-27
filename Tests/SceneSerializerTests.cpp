@@ -183,6 +183,36 @@ int main() {
             "Lua runtime did not load source from the attached script file.")) return 1;
     scriptedObject.script.sourcePath.clear();
 
+    Engine::Scene objectScene("Object API");
+    Engine::GameObject& probe = objectScene.CreateObject(Engine::ObjectType::Cube, "Probe");
+    probe.hasScript = true;
+    probe.hasCamera = true;
+    probe.hasLight = false;
+    probe.script.source =
+        "function start()\n"
+        "    for _, name in ipairs({\"find_object\", \"get_object_name\", \"set_object_name\",\n"
+        "            \"get_object_type\", \"set_object_type\", \"has_mesh_renderer\", \"has_camera\",\n"
+        "            \"has_light\", \"has_rigid_body\", \"has_collider\", \"has_script\", \"get_tag\"}) do\n"
+        "        assert(type(object[name]) == \"function\", \"object.\" .. name .. \" is missing\")\n"
+        "    end\n"
+        "    assert(object.get_object_name() == \"Probe\")\n"
+        "    assert(object.get_object_type() == \"Cube\")\n"
+        "    assert(object.has_camera() == true)\n"
+        "    assert(object.has_light() == false)\n"
+        "    assert(object.has_script() == true)\n"
+        "    object.set_object_name(\"Renamed\")\n"
+        "    object.set_object_type(\"Sphere\")\n"
+        "end\n";
+    Engine::ScriptRuntime objectRuntime(objectScene,
+        [](const std::string&) { return false; },
+        [](const std::string&) { return false; },
+        [](const std::string&) { return false; },
+        [](const std::string&) {});
+    const bool objectScriptStarted = objectRuntime.Start(error);
+    if (!Check(objectScriptStarted, error.c_str())) return 1;
+    if (!Check(probe.name == "Renamed" && probe.type == Engine::ObjectType::Sphere,
+            "Lua object bindings did not change the attached object.")) return 1;
+
     if (!Check(Engine::ScriptRuntime::ValidateSource(
             "function update(dt) end\n", "valid.lua", error),
             "Valid Lua source was rejected by the syntax checker.")) return 1;

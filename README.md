@@ -1,57 +1,90 @@
-# Custom 3D Game Engine
+<div align="center">
 
-A C++20 desktop game engine editor built with Raylib and Dear ImGui.
+# 🎮 Custom 3D Game Engine
 
-## Documentation
+**Build, edit and script 3D scenes in a C++20 desktop editor.**
 
-Read the technical manual at [docs/index.md](docs/index.md).
+![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
+![Raylib](https://img.shields.io/badge/Raylib-5.5-000000?style=for-the-badge)
+![Dear ImGui](https://img.shields.io/badge/Dear-ImGui-5C4EE5?style=for-the-badge)
+![Lua](https://img.shields.io/badge/Lua-5.4-2C2D72?style=for-the-badge&logo=lua&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-MinGW64-0078D6?style=for-the-badge&logo=windows&logoColor=white)
 
-## Current milestone
+[Quick start](#-quick-start) · [Controls](#-controls) · [Lua scripting](#-lua-scripting) · [Documentation](#-documentation) · [API reference](docs/api/index.md)
 
-Milestone 4 — Core scene components and Lua gameplay scripts:
-- Create empty objects, cubes, spheres, and planes from the Create menu or World Outliner
-- Select, rename, change the primitive type, edit transforms, and delete objects
-- Add and edit Mesh Renderer, Camera, Light, Rigid Body, and Collider components in the Inspector
-- Attach Lua 5.4 scripts to objects, edit source in the Script Editor, and run/pause/stop scene scripts
-- Use script `start()` and `update(dt)` lifecycle functions with transform and keyboard input APIs
-- Configure renderer tint/shadow flags, camera projection clipping, directional/point/spot light settings,
-  rigid body mass and damping, and box/sphere/capsule collider dimensions and trigger state
-- Inspect selected collider bounds and light range in the scene view
-- Save and open versioned JSON scene files from the File menu; `Ctrl+S` saves the current scene
-- Orbit the editor camera by holding right or middle mouse and dragging; Alt+left mouse also orbits
-- Pan with Shift+middle mouse; zoom with the mouse wheel
-- Move the editor camera with `WASD`; hold `Shift` to move faster
-- Focus the selected object by pressing `F`
-- Switch shaded/wireframe rendering and use the JetBrains Mono interface font
-- Select objects by clicking them in the viewport; switch transform tools with `E` (rotate) and `R` (scale), or use the toolbar
-- Drag the red, green, or blue gizmo axis to transform the selected object
-- Right-click an object for its context menu; right-drag still orbits the camera
-- Browse the project with a folder tree, breadcrumbs, back/forward navigation, search, folder creation, and scene creation; double-click `.scene.json` files to open them
-- Right-drag captures the cursor for uninterrupted orbiting and releases it on mouse-up
+<img src="docs/assets/editor.png" alt="Editor window with Outliner, Scene View, Inspector and Content Browser" width="100%">
 
-Resize the Outliner, Inspector, and bottom workspace by dragging their splitters. Use
-**View → Save Layout** to save panel sizes, visibility, browser view, active bottom tab,
-and theme preferences; **View → Reset Layout** restores the default panel arrangement.
-Theme settings include dark and light palettes, a custom accent, and optional custom
-panel, control, text, and border colors. On Windows, editor preferences are stored under
-`%APPDATA%\Custom3DGameEngine\editor-settings.json`.
+</div>
 
-Scene files are saved under `Assets/Scenes/` by default. Use **Save Scene As...** or
-**Open Scene...** to choose a project-relative or absolute file path. Scene documents
-save as JSON version 2; version 1 scenes remain loadable.
+## ✨ Features
 
-Component settings and embedded Lua source are saved in the scene. The Script Editor
-also opens and saves standalone `.lua` files in tabs; create scripts under `Scripts/`,
-open them from the Content Browser, validate syntax, and use the API reference and
-context-sensitive completion. Use **Attach to Selected** to associate a file with the
-selected object. File-backed script paths are saved with the scene, and older scenes
-without a script path remain compatible. The current viewport uses
-mesh tint and draws collider/light guides, but the engine does not yet run physics
-simulation, apply lights or shadows to materials, render through scene cameras, or package
-a standalone game. Undo/redo, asset importing, and runtime packaging are planned
-follow-up milestones; their editor controls are not active yet.
+| | |
+|---|---|
+| 🧊 **Scene editing** | Create, select, rename and delete empties, cubes, spheres and planes |
+| 🎯 **Transform gizmos** | Drag the red, green or blue axis, or type values in the Inspector |
+| 🧩 **Components** | Mesh Renderer, Camera, Light, Rigid Body and Collider |
+| 📜 **Lua gameplay** | Attach scripts, edit them in the built-in editor, then Play, Pause or Stop |
+| 🗂️ **Project browser** | Folder tree, search, breadcrumbs, scene and folder creation |
+| 💾 **Scene files** | Versioned JSON scenes (version 2, version 1 still loads) |
+| 🎨 **Themes and layout** | Dark and light palettes, custom accent, saved panel layout |
+| 🔍 **View modes** | Shaded or wireframe, with collider bounds and light range guides |
 
-Lua scripts use `start()` and `update(dt)` lifecycle functions. Available APIs:
+## 🚀 Quick start
+
+**1. Install the toolchain** from an [MSYS2](https://www.msys2.org/) MinGW64 shell:
+
+```sh
+pacman -S --needed mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja
+```
+
+**2. Clone and build** in PowerShell:
+
+```powershell
+git clone https://github.com/IceCreamMsc/custom-3d-game-engine.git
+cd custom-3d-game-engine
+$env:PATH='C:\msys64\mingw64\bin;C:\msys64\usr\bin;'+$env:PATH
+cmake -S . -B build -G Ninja -DCMAKE_MAKE_PROGRAM='C:/msys64/mingw64/bin/ninja.exe' -DCMAKE_CXX_COMPILER='C:/msys64/mingw64/bin/g++.exe' -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel 4
+```
+
+**3. Run** from the repository root:
+
+```powershell
+.\Builds\GameEngine.exe
+```
+
+**4. Test** (optional):
+
+```powershell
+ctest --test-dir build --output-on-failure
+```
+
+CMake downloads Raylib, Dear ImGui, rlImGui, ImGuiColorTextEdit, nlohmann/json and Lua.
+The MinGW build links the GCC and C++ runtimes statically. More detail:
+[Installation](docs/getting-started/installation.md) · [Build and run](docs/getting-started/building.md).
+
+## 🧭 Controls
+
+| Action | Input |
+|---|---|
+| Orbit camera | Right drag, middle drag, or `Alt` + left drag |
+| Pan camera | `Shift` + middle drag |
+| Zoom | Mouse wheel |
+| Move camera | `W` `A` `S` `D` (hold `Shift` to go faster) |
+| Focus selected object | `F` |
+| Select / Rotate / Scale | `Q` / `E` / `R` |
+| Rename object | `F2` |
+| Save scene or script | `Ctrl` + `S` |
+| Lua completion | `Ctrl` + `Space` |
+
+Right-click an object for its context menu. Full list: [Keyboard shortcuts](docs/editor/shortcuts.md).
+
+Use **View → Save Layout** to keep panel sizes and theme, and **View → Reset Layout** to restore
+them. Preferences are stored in `%APPDATA%\Custom3DGameEngine\editor-settings.json`.
+
+## 📜 Lua scripting
+
+Scripts use two lifecycle functions, `start()` and `update(dt)`:
 
 ```lua
 function start()
@@ -69,35 +102,71 @@ function update(dt)
 end
 ```
 
-`game` provides `get_position`, `set_position`, `translate`, `get_rotation`,
-`set_rotation`, `get_scale`, and `set_scale`. `input` provides `is_down(key)` and
-`was_pressed(key)` for W/A/S/D, Space, Shift, Ctrl, arrows, Enter, and Escape.
-Lua `print(...)` output is displayed in the editor Console and Output Log.
-Lua's filesystem, OS, module-loading, and debug libraries are not exposed, and script
-callbacks have an instruction budget. Stop restores the editor scene to its pre-play
-state; script changes made during play are not saved.
+| Table | Functions |
+|---|---|
+| `game` | `get_position` `set_position` `translate` `get_rotation` `set_rotation` `get_scale` `set_scale` |
+| `input` | `is_down` `was_pressed` `was_released` |
+| `object` | Object properties, see [Game and input API](docs/scripting/api.md) |
+| global | `print` writes to the Console and Output Log |
 
-## Build
+> [!WARNING]
+> Parts of the API documentation are ahead of the code:
+> - `new_vector3` and `vector4` are not registered.
+> - `object.find_object` needs an ID; calling it without one raises an error.
+> - `object.get_script()` returns two values (`enabled`, `sourcePath`), not a table.
+> - Several `object` property functions (for example mass, friction, layer and visibility)
+>   are placeholders: setters do nothing and getters return fixed values.
 
-MSYS2 MinGW64 (Windows):
+Filesystem, OS, module loading and debug libraries are not exposed, and each callback has an
+instruction budget. **Stop** restores the scene to its pre-play state.
+
+## 📚 Documentation
+
+Start at the [documentation home](docs/index.md).
+
+### API reference
+
+| Page | Covers |
+|---|---|
+| [API overview](docs/api/index.md) | Where the Lua and C++ APIs live |
+| [Lua API](docs/api/lua.md) | Script functions, one by one |
+| [Game and input API](docs/scripting/api.md) | `game`, `object` and `input` tables |
+| [C++ classes](docs/api/cpp-classes.md) | Engine classes |
+| [C++ functions and enums](docs/api/cpp-functions.md) | Free functions and enum types |
+| [Adding Lua bindings](docs/scripting/extending-lua-api.md) | Expose new C++ functions to scripts |
+
+### Guides
+
+| Topic | Pages |
+|---|---|
+| Getting started | [Overview](docs/getting-started/index.md) · [Installation](docs/getting-started/installation.md) · [Build and run](docs/getting-started/building.md) · [First scene](docs/getting-started/first-scene.md) |
+| Editor | [Overview](docs/editor/index.md) · [Scene and viewport](docs/editor/scene-workflow.md) · [Hierarchy and Inspector](docs/editor/panels.md) · [Project browser](docs/editor/project-browser.md) · [Preferences](docs/editor/preferences.md) · [Shortcuts](docs/editor/shortcuts.md) |
+| Lua scripting | [Overview](docs/scripting/index.md) · [Lua essentials](docs/scripting/lua-basics.md) · [Lifecycle](docs/scripting/lifecycle.md) · [Examples](docs/scripting/examples.md) · [Debugging](docs/scripting/debugging.md) |
+| Engine | [Architecture](docs/engine/index.md) · [Objects and transforms](docs/engine/objects-and-transforms.md) · [Components](docs/engine/components.md) · [Rendering](docs/engine/rendering.md) · [Serialization](docs/engine/serialization.md) · [Status and limitations](docs/engine/status-and-limitations.md) |
+| Development | [Developer guide](docs/development/index.md) · [Project structure](docs/development/project-structure.md) · [Adding components](docs/development/adding-components.md) · [Editor functionality](docs/development/editor-integration.md) · [Customization](docs/development/customization.md) · [Testing](docs/development/testing.md) · [Source map](docs/development/source-maintenance.md) |
+| Help | [Troubleshooting](docs/troubleshooting/index.md) · [FAQ](docs/troubleshooting/faq.md) |
+
+The docs are also a [VitePress](https://vitepress.dev/) site. To browse it locally (needs Node.js):
 
 ```powershell
-$env:PATH='C:\msys64\mingw64\bin;C:\msys64\usr\bin;'+$env:PATH
-cmake -S . -B build -G Ninja -DCMAKE_MAKE_PROGRAM='C:/msys64/mingw64/bin/ninja.exe' -DCMAKE_CXX_COMPILER='C:/msys64/mingw64/bin/g++.exe' -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel 4
+npm install
+npm run docs:dev
 ```
 
-Run:
+## 🗺️ Status
 
-```powershell
-.\Builds\GameEngine.exe
-```
+**Current milestone: 4, core scene components and Lua gameplay scripts.**
 
-Lua scripts open inside the engine's center workspace in a **Lua Script** tab.
-The Scene and Lua Script tabs work like browser tabs; the script editor replaces
-the Scene View only in the center panel.
+| Working | Not yet |
+|---|---|
+| Scene editing and transforms | Physics simulation and collision callbacks |
+| Component data and Inspector | Lights and shadows on materials |
+| JSON save and load | Rendering through scene cameras |
+| Lua scripts with Play / Pause / Stop | Audio |
+| Editor camera and preferences | Undo / redo (menu items are disabled) |
+| Collider and light guides | Asset importing and game packaging |
 
-The MinGW build statically links its GCC and C++ runtime libraries, so the editor can be
-launched without adding the MSYS2 runtime folder to `PATH`.
+## 🤝 Contributing
 
-Dependencies are fetched automatically by CMake: Raylib, Dear ImGui, rlImGui, and nlohmann/json.
+Build, run the tests and update the docs before opening a pull request.
+See [Contributing](docs/contributing.md).

@@ -823,10 +823,6 @@ void ScriptRuntime::RegisterApi(lua_State* state) {
     lua_setfield(state, -2, "has_rigid_body");
     PushRuntimeFunction(state, this, HasCollider);
     lua_setfield(state, -2, "has_collider");
-    lua_setglobal(state, "object");
-
-    // --- object properties table: health, script, tag, layer, visibility -----
-    lua_newtable(state);
     PushRuntimeFunction(state, this, HasScript);
     lua_setfield(state, -2, "has_script");
     PushRuntimeFunction(state, this, HasHealth);
