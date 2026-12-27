@@ -11,7 +11,7 @@ namespace Engine::EditorUI {
 void ApplyTheme(const ThemeSettings& settings) {
     ImGuiStyle& style = ImGui::GetStyle();
     style.WindowRounding = 0.0f;
-    style.ChildRounding = 3.0f;
+    style.ChildRounding = 0.0f;
     style.FrameRounding = 3.0f;
     style.GrabRounding = 3.0f;
     style.PopupRounding = 4.0f;
@@ -29,26 +29,30 @@ void ApplyTheme(const ThemeSettings& settings) {
 
     const bool light = settings.mode == ThemeMode::Light;
     const ImVec4 accent(settings.accent[0], settings.accent[1], settings.accent[2], 1.0f);
-    const ImVec4 accentMuted(settings.accent[0] * 0.38f, settings.accent[1] * 0.38f,
-        settings.accent[2] * 0.38f, 1.0f);
+    const ImVec4 accentMuted(settings.accent[0] * 0.62f, settings.accent[1] * 0.62f,
+        settings.accent[2] * 0.62f, 1.0f);
+    const auto gray = [](int level) {
+        const float value = static_cast<float>(level) / 255.0f;
+        return ImVec4(value, value, value, 1.0f);
+    };
     ImVec4* colors = style.Colors;
-    colors[ImGuiCol_Text] = light ? ImVec4(0.12f, 0.13f, 0.15f, 1.0f) : ImVec4(0.95f, 0.96f, 0.98f, 1.0f);
-    colors[ImGuiCol_TextDisabled] = light ? ImVec4(0.43f, 0.46f, 0.50f, 1.0f) : ImVec4(0.68f, 0.70f, 0.75f, 1.0f);
-    colors[ImGuiCol_WindowBg] = light ? ImVec4(0.88f, 0.89f, 0.91f, 1.0f) : ImVec4(0.09f, 0.02f, 0.16f, 1.0f);
-    colors[ImGuiCol_ChildBg] = light ? ImVec4(0.93f, 0.94f, 0.95f, 1.0f) : ImVec4(0.12f, 0.05f, 0.18f, 1.0f);
-    colors[ImGuiCol_PopupBg] = light ? ImVec4(0.96f, 0.96f, 0.97f, 0.99f) : ImVec4(0.20f, 0.12f, 0.28f, 0.99f);
-    colors[ImGuiCol_Border] = light ? ImVec4(0.75f, 0.77f, 0.80f, 1.0f) : ImVec4(0.30f, 0.32f, 0.38f, 1.0f);
-    colors[ImGuiCol_FrameBg] = light ? ImVec4(0.84f, 0.85f, 0.87f, 1.0f) : ImVec4(0.16f, 0.08f, 0.22f, 1.0f);
-    colors[ImGuiCol_FrameBgHovered] = light ? ImVec4(0.79f, 0.81f, 0.84f, 1.0f) : ImVec4(0.22f, 0.12f, 0.28f, 1.0f);
-    colors[ImGuiCol_FrameBgActive] = light ? ImVec4(0.74f, 0.76f, 0.80f, 1.0f) : ImVec4(0.35f, 0.18f, 0.35f, 1.0f);
+    colors[ImGuiCol_Text] = light ? ImVec4(0.12f, 0.13f, 0.15f, 1.0f) : gray(204);
+    colors[ImGuiCol_TextDisabled] = light ? ImVec4(0.43f, 0.46f, 0.50f, 1.0f) : gray(128);
+    colors[ImGuiCol_WindowBg] = light ? ImVec4(0.88f, 0.89f, 0.91f, 1.0f) : gray(46);
+    colors[ImGuiCol_ChildBg] = light ? ImVec4(0.93f, 0.94f, 0.95f, 1.0f) : gray(46);
+    colors[ImGuiCol_PopupBg] = light ? ImVec4(0.96f, 0.96f, 0.97f, 0.99f) : gray(53);
+    colors[ImGuiCol_Border] = light ? ImVec4(0.75f, 0.77f, 0.80f, 1.0f) : gray(34);
+    colors[ImGuiCol_FrameBg] = light ? ImVec4(0.84f, 0.85f, 0.87f, 1.0f) : gray(37);
+    colors[ImGuiCol_FrameBgHovered] = light ? ImVec4(0.79f, 0.81f, 0.84f, 1.0f) : gray(53);
+    colors[ImGuiCol_FrameBgActive] = light ? ImVec4(0.74f, 0.76f, 0.80f, 1.0f) : gray(60);
     colors[ImGuiCol_TitleBg] = colors[ImGuiCol_WindowBg];
     colors[ImGuiCol_TitleBgActive] = colors[ImGuiCol_WindowBg];
-    colors[ImGuiCol_MenuBarBg] = light ? ImVec4(0.83f, 0.84f, 0.86f, 1.0f) : ImVec4(0.09f, 0.02f, 0.16f, 1.0f);
-    colors[ImGuiCol_Button] = light ? ImVec4(0.82f, 0.83f, 0.85f, 1.0f) : ImVec4(0.18f, 0.10f, 0.24f, 1.0f);
-    colors[ImGuiCol_ButtonHovered] = light ? ImVec4(0.75f, 0.77f, 0.80f, 1.0f) : ImVec4(0.28f, 0.18f, 0.36f, 1.0f);
+    colors[ImGuiCol_MenuBarBg] = light ? ImVec4(0.83f, 0.84f, 0.86f, 1.0f) : gray(53);
+    colors[ImGuiCol_Button] = light ? ImVec4(0.82f, 0.83f, 0.85f, 1.0f) : gray(60);
+    colors[ImGuiCol_ButtonHovered] = light ? ImVec4(0.75f, 0.77f, 0.80f, 1.0f) : gray(74);
     colors[ImGuiCol_ButtonActive] = accentMuted;
-    colors[ImGuiCol_Header] = light ? ImVec4(0.82f, 0.83f, 0.86f, 1.0f) : ImVec4(0.18f, 0.10f, 0.24f, 1.0f);
-    colors[ImGuiCol_HeaderHovered] = light ? ImVec4(0.77f, 0.79f, 0.82f, 1.0f) : ImVec4(0.28f, 0.18f, 0.36f, 1.0f);
+    colors[ImGuiCol_Header] = light ? ImVec4(0.82f, 0.83f, 0.86f, 1.0f) : accentMuted;
+    colors[ImGuiCol_HeaderHovered] = light ? ImVec4(0.77f, 0.79f, 0.82f, 1.0f) : gray(66);
     colors[ImGuiCol_HeaderActive] = accentMuted;
     colors[ImGuiCol_CheckMark] = accent;
     colors[ImGuiCol_SliderGrab] = accentMuted;
@@ -59,8 +63,8 @@ void ApplyTheme(const ThemeSettings& settings) {
     colors[ImGuiCol_ResizeGripHovered] = ImVec4(settings.accent[0], settings.accent[1], settings.accent[2], 0.64f);
     colors[ImGuiCol_ResizeGripActive] = accent;
     colors[ImGuiCol_ScrollbarBg] = colors[ImGuiCol_WindowBg];
-    colors[ImGuiCol_ScrollbarGrab] = light ? ImVec4(0.68f, 0.70f, 0.73f, 1.0f) : ImVec4(0.25f, 0.26f, 0.29f, 1.0f);
-    colors[ImGuiCol_ScrollbarGrabHovered] = light ? ImVec4(0.58f, 0.60f, 0.64f, 1.0f) : ImVec4(0.33f, 0.34f, 0.38f, 1.0f);
+    colors[ImGuiCol_ScrollbarGrab] = light ? ImVec4(0.68f, 0.70f, 0.73f, 1.0f) : gray(86);
+    colors[ImGuiCol_ScrollbarGrabHovered] = light ? ImVec4(0.58f, 0.60f, 0.64f, 1.0f) : gray(104);
     colors[ImGuiCol_ScrollbarGrabActive] = accentMuted;
     colors[ImGuiCol_NavCursor] = accent;
 
@@ -93,7 +97,7 @@ void ApplyTheme(const ThemeSettings& settings) {
 }
 
 bool DrawSplitter(const char* id, bool vertical, float* size, float minimum,
-    float maximum, float thickness, float length) {
+    float maximum, float thickness, float length, float direction) {
     const ImVec2 extent = vertical ? ImVec2(thickness, length) : ImVec2(length, thickness);
     ImGui::PushID(id);
     ImGui::InvisibleButton("##Splitter", extent, ImGuiButtonFlags_MouseButtonLeft);
@@ -101,7 +105,7 @@ bool DrawSplitter(const char* id, bool vertical, float* size, float minimum,
     const bool active = ImGui::IsItemActive();
     if (active) {
         const float delta = vertical ? ImGui::GetIO().MouseDelta.x : ImGui::GetIO().MouseDelta.y;
-        *size = std::clamp(*size + delta, minimum, maximum);
+        *size = std::clamp(*size + delta * direction, minimum, maximum);
     }
 
     ImDrawList* draw = ImGui::GetWindowDrawList();

@@ -8,7 +8,7 @@ namespace Engine::EditorUI {
 
 /// @brief Persisted panel and browser layout settings.
 struct EditorLayoutSettings {
-    float outlinerWidth = 255.0f;
+    float explorerHeight = 300.0f;
     float inspectorWidth = 310.0f;
     float bottomHeight = 230.0f;
     float assetTileSize = 100.0f;

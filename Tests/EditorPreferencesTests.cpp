@@ -1,6 +1,7 @@
 #include "Engine/EditorUI/EditorPreferences.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -57,7 +58,7 @@ int main() {
     expected.theme.useCustomColors = true;
     expected.theme.accent[0] = 0.3f;
     expected.theme.panelBackground[1] = 0.4f;
-    expected.layout.outlinerWidth = 290.0f;
+    expected.layout.explorerHeight = 290.0f;
     expected.layout.inspectorWidth = 345.0f;
     expected.layout.bottomHeight = 280.0f;
     expected.layout.assetTileSize = 125.0f;
@@ -75,6 +76,28 @@ int main() {
             "Saved editor preferences did not round-trip.")) return 1;
 
     const std::filesystem::path preferenceFile = PreferencesFile(testDirectory);
+    {
+        std::ofstream purple(preferenceFile, std::ios::trunc);
+        purple << R"({"version":1,"theme":{"mode":"dark","useCustomColors":false,)"
+               << R"("accent":[0.53,0.78,0.96],"mainBackground":[0.09,0.02,0.16],)"
+               << R"("panelBackground":[0.12,0.05,0.18],"secondaryBackground":[0.16,0.08,0.22],)"
+               << R"("text":[0.95,0.96,0.98],"border":[0.30,0.32,0.38]},"layout":{}})";
+    }
+    Engine::EditorUI::EditorPreferences upgraded;
+    if (!Check(Engine::EditorUI::LoadPreferences(upgraded, error), error.c_str())) return 1;
+    if (!Check(Engine::EditorUI::PreferencesEqual(upgraded, Engine::EditorUI::EditorPreferences{}),
+            "The old purple default theme was not upgraded.")) return 1;
+    if (!Check(upgraded.theme.accent[0] == 0.0f && upgraded.theme.accent[2] == 1.0f,
+            "The default accent is not the studio blue.")) return 1;
+    {
+        std::ofstream custom(preferenceFile, std::ios::trunc);
+        custom << R"({"version":1,"theme":{"mode":"dark","accent":[0.9,0.2,0.2],)"
+               << R"("mainBackground":[0.09,0.02,0.16]},"layout":{}})";
+    }
+    Engine::EditorUI::EditorPreferences custom;
+    if (!Check(Engine::EditorUI::LoadPreferences(custom, error), error.c_str())) return 1;
+    if (!Check(std::fabs(custom.theme.accent[0] - 0.9f) < 0.001f,
+            "A user-chosen accent was overwritten.")) return 1;
     {
         std::ofstream invalid(preferenceFile, std::ios::trunc);
         invalid << "{ invalid json";

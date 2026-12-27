@@ -46,9 +46,24 @@ void ReadColor(const Json& source, const char* key, float (&destination)[3]) {
     }
 }
 
+bool MatchesColor(const float (&value)[3], float red, float green, float blue) {
+    return std::fabs(value[0] - red) < 0.001f && std::fabs(value[1] - green) < 0.001f &&
+        std::fabs(value[2] - blue) < 0.001f;
+}
+
+void UpgradeLegacyPurpleTheme(ThemeSettings& theme) {
+    if (theme.useCustomColors || !MatchesColor(theme.accent, 0.53f, 0.78f, 0.96f) ||
+        !MatchesColor(theme.mainBackground, 0.09f, 0.02f, 0.16f)) {
+        return;
+    }
+    const ThemeMode mode = theme.mode;
+    theme = ThemeSettings{};
+    theme.mode = mode;
+}
+
 bool ValidLayout(const EditorLayoutSettings& layout) {
-    return std::isfinite(layout.outlinerWidth) && layout.outlinerWidth >= 120.0f &&
-        layout.outlinerWidth <= 1200.0f &&
+    return std::isfinite(layout.explorerHeight) && layout.explorerHeight >= 80.0f &&
+        layout.explorerHeight <= 2000.0f &&
         std::isfinite(layout.inspectorWidth) && layout.inspectorWidth >= 120.0f &&
         layout.inspectorWidth <= 1200.0f &&
         std::isfinite(layout.bottomHeight) && layout.bottomHeight >= 80.0f &&
@@ -108,9 +123,10 @@ bool LoadPreferences(EditorPreferences& preferences, std::string& error) {
         ReadColor(theme, "secondaryBackground", loaded.theme.secondaryBackground);
         ReadColor(theme, "text", loaded.theme.text);
         ReadColor(theme, "border", loaded.theme.border);
+        UpgradeLegacyPurpleTheme(loaded.theme);
 
         const Json& layout = root.at("layout");
-        loaded.layout.outlinerWidth = layout.value("outlinerWidth", loaded.layout.outlinerWidth);
+        loaded.layout.explorerHeight = layout.value("explorerHeight", loaded.layout.explorerHeight);
         loaded.layout.inspectorWidth = layout.value("inspectorWidth", loaded.layout.inspectorWidth);
         loaded.layout.bottomHeight = layout.value("bottomHeight", loaded.layout.bottomHeight);
         loaded.layout.assetTileSize = layout.value("assetTileSize", loaded.layout.assetTileSize);
@@ -162,7 +178,7 @@ bool SavePreferences(const EditorPreferences& preferences, std::string& error) {
             {"border", ToJson(theme.border)}
         }},
         {"layout", {
-            {"outlinerWidth", layout.outlinerWidth},
+            {"explorerHeight", layout.explorerHeight},
             {"inspectorWidth", layout.inspectorWidth},
             {"bottomHeight", layout.bottomHeight},
             {"assetTileSize", layout.assetTileSize},
@@ -216,7 +232,7 @@ bool PreferencesEqual(const EditorPreferences& lhs, const EditorPreferences& rhs
         EqualColor(leftTheme.secondaryBackground, rightTheme.secondaryBackground) &&
         EqualColor(leftTheme.text, rightTheme.text) &&
         EqualColor(leftTheme.border, rightTheme.border) &&
-        leftLayout.outlinerWidth == rightLayout.outlinerWidth &&
+        leftLayout.explorerHeight == rightLayout.explorerHeight &&
         leftLayout.inspectorWidth == rightLayout.inspectorWidth &&
         leftLayout.bottomHeight == rightLayout.bottomHeight &&
         leftLayout.assetTileSize == rightLayout.assetTileSize &&
