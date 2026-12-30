@@ -566,10 +566,13 @@ int ScriptRuntime::GetScript(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Push the script component's enabled state and source path
+    // Return a table with script properties: enabled and sourcePath
+    lua_newtable(state);
     lua_pushboolean(state, object->script.enabled);
+    lua_setfield(state, -2, "enabled");
     lua_pushstring(state, object->script.sourcePath.c_str());
-    return 2;
+    lua_setfield(state, -2, "sourcePath");
+    return 1;
 }
 
 int ScriptRuntime::SetScript(lua_State* state) {
@@ -615,8 +618,7 @@ int ScriptRuntime::GetLayer(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Layer is not explicitly stored; return default
-    lua_pushinteger(state, 0);
+    lua_pushinteger(state, object->layer);
     return 1;
 }
 
@@ -625,8 +627,9 @@ int ScriptRuntime::SetLayer(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Layer setting not directly supported in current GameObject struct
-    (void)state;
+    if (lua_isnumber(state, 1)) {
+        object->layer = static_cast<int>(lua_tointeger(state, 1));
+    }
     return 0;
 }
 
@@ -635,8 +638,7 @@ int ScriptRuntime::GetActive(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Active state not explicitly stored in GameObject; assume active
-    lua_pushboolean(state, true);
+    lua_pushboolean(state, object->active);
     return 1;
 }
 
@@ -645,8 +647,9 @@ int ScriptRuntime::SetActive(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Active state not directly supported in current GameObject struct
-    (void)state;
+    if (lua_isboolean(state, 1)) {
+        object->active = lua_toboolean(state, 1);
+    }
     return 0;
 }
 
@@ -655,8 +658,7 @@ int ScriptRuntime::GetVisible(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Visible state not explicitly stored; assume visible
-    lua_pushboolean(state, true);
+    lua_pushboolean(state, object->visible);
     return 1;
 }
 
@@ -665,8 +667,9 @@ int ScriptRuntime::SetVisible(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Visible state not directly supported in current GameObject struct
-    (void)state;
+    if (lua_isboolean(state, 1)) {
+        object->visible = lua_toboolean(state, 1);
+    }
     return 0;
 }
 
@@ -715,8 +718,11 @@ int ScriptRuntime::GetKinematic(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Kinematic state not explicitly stored; assume false
-    lua_pushboolean(state, false);
+    if (object->hasRigidBody) {
+        lua_pushboolean(state, object->rigidBody.kinematic);
+    } else {
+        lua_pushboolean(state, false);
+    }
     return 1;
 }
 
@@ -725,8 +731,11 @@ int ScriptRuntime::SetKinematic(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Kinematic state not directly supported in current GameObject struct
-    (void)state;
+    if (lua_isboolean(state, 1)) {
+        if (object->hasRigidBody) {
+            object->rigidBody.kinematic = lua_toboolean(state, 1);
+        }
+    }
     return 0;
 }
 
@@ -735,8 +744,11 @@ int ScriptRuntime::GetMass(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Mass not explicitly stored in GameObject; return 0
-    lua_pushnumber(state, 0.0f);
+    if (object->hasRigidBody) {
+        lua_pushnumber(state, object->rigidBody.mass);
+    } else {
+        lua_pushnumber(state, 0.0f);
+    }
     return 1;
 }
 
@@ -745,8 +757,14 @@ int ScriptRuntime::SetMass(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Mass not directly supported in current GameObject struct
-    (void)state;
+    if (lua_isnumber(state, 1)) {
+        float mass;
+        if (ReadFiniteNumber(state, 1, mass)) {
+            if (object->hasRigidBody) {
+                object->rigidBody.mass = mass;
+            }
+        }
+    }
     return 0;
 }
 
@@ -755,8 +773,11 @@ int ScriptRuntime::GetFriction(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Friction not explicitly stored; return default
-    lua_pushnumber(state, 0.5f);
+    if (object->hasCollider) {
+        lua_pushnumber(state, object->collider.friction);
+    } else {
+        lua_pushnumber(state, 0.5f);
+    }
     return 1;
 }
 
@@ -765,8 +786,14 @@ int ScriptRuntime::SetFriction(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Friction not directly supported in current GameObject struct
-    (void)state;
+    if (lua_isnumber(state, 1)) {
+        float friction;
+        if (ReadFiniteNumber(state, 1, friction)) {
+            if (object->hasCollider) {
+                object->collider.friction = friction;
+            }
+        }
+    }
     return 0;
 }
 
@@ -775,8 +802,11 @@ int ScriptRuntime::GetBounciness(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Bounciness not explicitly stored; return 0
-    lua_pushnumber(state, 0.0f);
+    if (object->hasCollider) {
+        lua_pushnumber(state, object->collider.bounciness);
+    } else {
+        lua_pushnumber(state, 0.0f);
+    }
     return 1;
 }
 
@@ -785,8 +815,14 @@ int ScriptRuntime::SetBounciness(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Bounciness not directly supported in current GameObject struct
-    (void)state;
+    if (lua_isnumber(state, 1)) {
+        float bounciness;
+        if (ReadFiniteNumber(state, 1, bounciness)) {
+            if (object->hasCollider) {
+                object->collider.bounciness = bounciness;
+            }
+        }
+    }
     return 0;
 }
 
@@ -815,8 +851,11 @@ int ScriptRuntime::GetTrigger(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Trigger state not explicitly stored; assume false
-    lua_pushboolean(state, false);
+    if (object->hasCollider) {
+        lua_pushboolean(state, object->collider.isTrigger);
+    } else {
+        lua_pushboolean(state, false);
+    }
     return 1;
 }
 
@@ -825,8 +864,11 @@ int ScriptRuntime::SetTrigger(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Trigger state not directly supported in current GameObject struct
-    (void)state;
+    if (lua_isboolean(state, 1)) {
+        if (object->hasCollider) {
+            object->collider.isTrigger = lua_toboolean(state, 1);
+        }
+    }
     return 0;
 }
 
@@ -895,6 +937,9 @@ void ScriptRuntime::RegisterApi(lua_State* state) {
     lua_setfield(state, -2, "is_primary");
     PushRuntimeFunction(state, this, SetPrimary);
     lua_setfield(state, -2, "set_primary");
+    // --- game table: vector constructor -------------
+    PushRuntimeFunction(state, this, NewVector3);
+    lua_setfield(state, -2, "new_vector3");
     lua_setglobal(state, "game");
     
 

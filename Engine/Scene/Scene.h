@@ -84,6 +84,8 @@ struct ColliderComponent {
     float radius = 0.5f;
     float height = 2.0f;
     bool isTrigger = false;
+    float friction = 0.5f;
+    float bounciness = 0.0f;
 };
 
 /// @brief Lua source and file-backed script attachment.
@@ -116,6 +118,9 @@ struct GameObject {
     ScriptComponent script;
     bool hasHealth = false;
     ScriptComponent health;
+    int layer = 0;
+    bool active = true;
+    bool visible = true;
 };
 
 struct healthComponent {
