@@ -1556,7 +1556,7 @@ void Application::Run() {
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Help")) {
-                ImGui::MenuItem("Documentation", nullptr, false, false);
+                ImGui::MenuItem("Documentation for nerds", nullptr, false, false);
                 ImGui::Separator();
                 ImGui::TextDisabled("GameEngine Editor");
                 ImGui::EndMenu();
