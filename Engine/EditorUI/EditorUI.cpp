@@ -705,6 +705,17 @@ void Editor::DrawDetails() {
 
     ImGuiSeparator();
 
+    // Camera properties (if has camera)
+    if (obj.hasCamera) {
+        ImGuiTextUnformatted("Camera Properties");
+        ImGuiCheckbox("##CameraEnabled", &obj.camera.enabled);
+        ImGuiSameLine();
+        ImGuiCheckbox("##CameraPrimary", &obj.camera.primary);
+        ImGuiDragFloat("##CameraFOV", &obj.camera.fieldOfView, 1.0f, 0.1f, 179.9f);
+        ImGuiDragFloat("##CameraNearClip", &obj.camera.nearClip, 0.1f, 0.001f, 100.0f);
+        ImGuiDragFloat("##CameraFarClip", &obj.camera.farClip, 1.0f, 1.0f, 100000.0f);
+    }
+
     // Script properties (if has script)
     if (obj.hasScript) {
         ImGuiTextUnformatted("Script Properties");

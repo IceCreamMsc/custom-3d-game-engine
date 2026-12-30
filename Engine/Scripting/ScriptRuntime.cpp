@@ -294,6 +294,86 @@ int ScriptRuntime::SetScale(lua_State* state) {
     return 0;
 }
 
+int ScriptRuntime::GetFOV(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    if (!object->hasCamera) return luaL_error(state, "selected object has no camera component");
+    PushFloat(state, object->camera.fieldOfView);
+    return 1;
+}
+
+int ScriptRuntime::SetFOV(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    if (!object->hasCamera) return luaL_error(state, "selected object has no camera component");
+    float fov;
+    if (!ReadFiniteNumber(state, 1, fov) || fov <= 0.0f || fov >= 180.0f) {
+        return luaL_error(state, "game.set_fov expects a finite number between 0 and 180");
+    }
+    object->camera.fieldOfView = fov;
+    return 0;
+}
+
+int ScriptRuntime::GetNearClip(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    if (!object->hasCamera) return luaL_error(state, "selected object has no camera component");
+    PushFloat(state, object->camera.nearClip);
+    return 1;
+}
+
+int ScriptRuntime::SetNearClip(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    if (!object->hasCamera) return luaL_error(state, "selected object has no camera component");
+    float near_clip;
+    if (!ReadFiniteNumber(state, 1, near_clip) || near_clip <= 0.0f) {
+        return luaL_error(state, "game.set_near_clip expects a positive finite number");
+    }
+    object->camera.nearClip = near_clip;
+    return 0;
+}
+
+int ScriptRuntime::GetFarClip(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    if (!object->hasCamera) return luaL_error(state, "selected object has no camera component");
+    PushFloat(state, object->camera.farClip);
+    return 1;
+}
+
+int ScriptRuntime::SetFarClip(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    if (!object->hasCamera) return luaL_error(state, "selected object has no camera component");
+    float far_clip;
+    if (!ReadFiniteNumber(state, 1, far_clip) || far_clip <= 0.0f) {
+        return luaL_error(state, "game.set_far_clip expects a positive finite number");
+    }
+    object->camera.farClip = far_clip;
+    return 0;
+}
+
+int ScriptRuntime::IsPrimary(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    if (!object->hasCamera) return luaL_error(state, "selected object has no camera component");
+    PushBool(state, object->camera.primary);
+    return 1;
+}
+
+int ScriptRuntime::SetPrimary(lua_State* state) {
+    GameObject* object = CurrentObject(state);
+    if (object == nullptr) return luaL_error(state, "script object no longer exists");
+    if (!object->hasCamera) return luaL_error(state, "selected object has no camera component");
+    bool primary;
+    if (!ReadBool(state, 1, primary)) {
+        return luaL_error(state, "game.set_primary expects a boolean");
+    }
+    object->camera.primary = primary;
+    return 0;
+}
+
 int ScriptRuntime::findObject(lua_State* state) {
     ScriptRuntime* runtime = FromLua(state);
     if (runtime == nullptr || !lua_isnumber(state, 1)) return luaL_error(state, "game.find_object expects an object ID");
@@ -798,6 +878,23 @@ void ScriptRuntime::RegisterApi(lua_State* state) {
     lua_setfield(state, -2, "get_scale");
     PushRuntimeFunction(state, this, SetScale);
     lua_setfield(state, -2, "set_scale");
+    // --- game table: camera properties for the attached object -------------
+    PushRuntimeFunction(state, this, GetFOV);
+    lua_setfield(state, -2, "get_fov");
+    PushRuntimeFunction(state, this, SetFOV);
+    lua_setfield(state, -2, "set_fov");
+    PushRuntimeFunction(state, this, GetNearClip);
+    lua_setfield(state, -2, "get_near_clip");
+    PushRuntimeFunction(state, this, SetNearClip);
+    lua_setfield(state, -2, "set_near_clip");
+    PushRuntimeFunction(state, this, GetFarClip);
+    lua_setfield(state, -2, "get_far_clip");
+    PushRuntimeFunction(state, this, SetFarClip);
+    lua_setfield(state, -2, "set_far_clip");
+    PushRuntimeFunction(state, this, IsPrimary);
+    lua_setfield(state, -2, "is_primary");
+    PushRuntimeFunction(state, this, SetPrimary);
+    lua_setfield(state, -2, "set_primary");
     lua_setglobal(state, "game");
     
 

@@ -86,6 +86,25 @@ const char* ObjectTypeName(ObjectType type) {
     return "Empty";
 }
 
+GameObject* Scene::GetPrimaryCameraObject() {
+    for (auto& object : m_objects) {
+        if (object.hasCamera && object.camera.primary) {
+            return &object;
+        }
+    }
+    return nullptr;
+}
+
+CameraComponent Scene::GetPrimaryCameraComponent() const {
+    for (const auto& object : m_objects) {
+        if (object.hasCamera && object.camera.primary) {
+            return object.camera;
+        }
+    }
+    // Return default camera component
+    return CameraComponent{true, false, 60.0f, 0.1f, 1000.0f};
+}
+
 bool ParseObjectType(const std::string& name, ObjectType& type) {
     if (name == "Empty") type = ObjectType::Empty;
     else if (name == "Cube") type = ObjectType::Cube;

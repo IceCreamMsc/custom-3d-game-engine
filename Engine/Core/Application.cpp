@@ -933,10 +933,26 @@ void Application::Run() {
     // Most editor-only state remains local to Run so its lifetime and frame
     // ownership are clear. Scene data remains in m_scene.
     Camera3D camera{};
-    camera.position = {8.0f, 6.0f, 8.0f};
-    camera.target = {0.0f, 0.0f, 0.0f};
+    // Use primary camera from scene if available, otherwise use editor default
+    Vector3 primaryPosition = {8.0f, 6.0f, 8.0f};
+    Vector3 primaryTarget = {0.0f, 0.0f, 0.0f};
+    float primaryFov = 45.0f;
+    
+    if (m_scene.GetObjects().empty() == false) {
+        auto* primaryCamObj = m_scene.GetPrimaryCameraObject();
+        if (primaryCamObj != nullptr) {
+            // Use the primary camera object's position as the target
+            primaryTarget = primaryCamObj->transform.position;
+            // Position camera at a fixed distance behind and above the object
+            // Simple: place at (object.x - 5, object.y + 2, object.z)
+            primaryPosition = {primaryTarget.x - 5.0f, primaryTarget.y + 2.0f, primaryTarget.z};
+            primaryFov = primaryCamObj->camera.fieldOfView;
+        }
+    }
+    camera.position = primaryPosition;
+    camera.target = primaryTarget;
     camera.up = {0.0f, 1.0f, 0.0f};
-    camera.fovy = 45.0f;
+    camera.fovy = primaryFov;
     camera.projection = CAMERA_PERSPECTIVE;
 
     RenderTexture2D viewportTexture = LoadRenderTexture(1280, 720);

@@ -139,6 +139,14 @@ public:
     GameObject* FindObject(std::uint64_t id);
     const GameObject* FindObject(std::uint64_t id) const;
 
+    /// @brief Get the object with the primary camera, if any.
+    /// @return GameObject with CameraComponent.primary == true, or nullptr.
+    GameObject* GetPrimaryCameraObject();
+
+    /// @brief Get the primary camera component settings.
+    /// @return CameraComponent if a primary camera exists, otherwise default.
+    CameraComponent GetPrimaryCameraComponent() const;
+
 private:
     std::string m_name;
     std::vector<GameObject> m_objects;
