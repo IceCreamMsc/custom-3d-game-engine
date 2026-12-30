@@ -6,8 +6,6 @@
 
 namespace Engine::EditorUI {
 
-// ApplyTheme intentionally updates the complete ImGui style table used by the
-// editor host, including custom palette overrides.
 void ApplyTheme(const ThemeSettings& settings) {
     ImGuiStyle& style = ImGui::GetStyle();
     style.WindowRounding = 0.0f;
@@ -19,81 +17,48 @@ void ApplyTheme(const ThemeSettings& settings) {
     style.WindowBorderSize = 0.0f;
     style.ChildBorderSize = 1.0f;
     style.FrameBorderSize = 0.0f;
-    style.WindowPadding = ImVec2(9.0f, 8.0f);
+    style.WindowPadding = ImVec2(8.0f, 7.0f);
     style.FramePadding = ImVec2(8.0f, 5.0f);
-    style.ItemSpacing = ImVec2(7.0f, 6.0f);
-    style.ItemInnerSpacing = ImVec2(6.0f, 4.0f);
+    style.ItemSpacing = ImVec2(6.0f, 5.0f);
+    style.ItemInnerSpacing = ImVec2(4.0f, 3.0f);
     style.ScrollbarSize = 10.0f;
-    style.IndentSpacing = 16.0f;
+    style.IndentSpacing = 14.0f;
     style.SeparatorTextPadding = ImVec2(8.0f, 4.0f);
 
-    const bool light = settings.mode == ThemeMode::Light;
-    const ImVec4 accent(settings.accent[0], settings.accent[1], settings.accent[2], 1.0f);
-    const ImVec4 accentMuted(settings.accent[0] * 0.62f, settings.accent[1] * 0.62f,
-        settings.accent[2] * 0.62f, 1.0f);
-    const auto gray = [](int level) {
-        const float value = static_cast<float>(level) / 255.0f;
-        return ImVec4(value, value, value, 1.0f);
-    };
-    ImVec4* colors = style.Colors;
-    colors[ImGuiCol_Text] = light ? ImVec4(0.12f, 0.13f, 0.15f, 1.0f) : gray(204);
     colors[ImGuiCol_TextDisabled] = light ? ImVec4(0.43f, 0.46f, 0.50f, 1.0f) : gray(128);
-    colors[ImGuiCol_WindowBg] = light ? ImVec4(0.88f, 0.89f, 0.91f, 1.0f) : gray(46);
-    colors[ImGuiCol_ChildBg] = light ? ImVec4(0.93f, 0.94f, 0.95f, 1.0f) : gray(46);
-    colors[ImGuiCol_PopupBg] = light ? ImVec4(0.96f, 0.96f, 0.97f, 0.99f) : gray(53);
-    colors[ImGuiCol_Border] = light ? ImVec4(0.75f, 0.77f, 0.80f, 1.0f) : gray(34);
-    colors[ImGuiCol_FrameBg] = light ? ImVec4(0.84f, 0.85f, 0.87f, 1.0f) : gray(37);
-    colors[ImGuiCol_FrameBgHovered] = light ? ImVec4(0.79f, 0.81f, 0.84f, 1.0f) : gray(53);
-    colors[ImGuiCol_FrameBgActive] = light ? ImVec4(0.74f, 0.76f, 0.80f, 1.0f) : gray(60);
-    colors[ImGuiCol_TitleBg] = colors[ImGuiCol_WindowBg];
-    colors[ImGuiCol_TitleBgActive] = colors[ImGuiCol_WindowBg];
-    colors[ImGuiCol_MenuBarBg] = light ? ImVec4(0.83f, 0.84f, 0.86f, 1.0f) : gray(53);
-    colors[ImGuiCol_Button] = light ? ImVec4(0.82f, 0.83f, 0.85f, 1.0f) : gray(60);
-    colors[ImGuiCol_ButtonHovered] = light ? ImVec4(0.75f, 0.77f, 0.80f, 1.0f) : gray(74);
-    colors[ImGuiCol_ButtonActive] = accentMuted;
-    colors[ImGuiCol_Header] = light ? ImVec4(0.82f, 0.83f, 0.86f, 1.0f) : accentMuted;
-    colors[ImGuiCol_HeaderHovered] = light ? ImVec4(0.77f, 0.79f, 0.82f, 1.0f) : gray(66);
-    colors[ImGuiCol_HeaderActive] = accentMuted;
-    colors[ImGuiCol_CheckMark] = accent;
-    colors[ImGuiCol_SliderGrab] = accentMuted;
-    colors[ImGuiCol_SliderGrabActive] = accent;
-    colors[ImGuiCol_Separator] = colors[ImGuiCol_Border];
-    colors[ImGuiCol_SeparatorHovered] = accentMuted;
-    colors[ImGuiCol_ResizeGrip] = ImVec4(settings.accent[0], settings.accent[1], settings.accent[2], 0.24f);
-    colors[ImGuiCol_ResizeGripHovered] = ImVec4(settings.accent[0], settings.accent[1], settings.accent[2], 0.64f);
-    colors[ImGuiCol_ResizeGripActive] = accent;
-    colors[ImGuiCol_ScrollbarBg] = colors[ImGuiCol_WindowBg];
-    colors[ImGuiCol_ScrollbarGrab] = light ? ImVec4(0.68f, 0.70f, 0.73f, 1.0f) : gray(86);
-    colors[ImGuiCol_ScrollbarGrabHovered] = light ? ImVec4(0.58f, 0.60f, 0.64f, 1.0f) : gray(104);
-    colors[ImGuiCol_ScrollbarGrabActive] = accentMuted;
-    colors[ImGuiCol_NavCursor] = accent;
-
-    if (settings.useCustomColors) {
-        const ImVec4 mainBackground(
-            settings.mainBackground[0], settings.mainBackground[1], settings.mainBackground[2], 1.0f);
-        const ImVec4 panelBackground(
-            settings.panelBackground[0], settings.panelBackground[1], settings.panelBackground[2], 1.0f);
-        const ImVec4 secondaryBackground(
-            settings.secondaryBackground[0], settings.secondaryBackground[1],
-            settings.secondaryBackground[2], 1.0f);
-        const ImVec4 text(settings.text[0], settings.text[1], settings.text[2], 1.0f);
-        const ImVec4 border(settings.border[0], settings.border[1], settings.border[2], 1.0f);
-        colors[ImGuiCol_Text] = text;
-        colors[ImGuiCol_WindowBg] = mainBackground;
-        colors[ImGuiCol_ChildBg] = panelBackground;
-        colors[ImGuiCol_PopupBg] = panelBackground;
-        colors[ImGuiCol_MenuBarBg] = panelBackground;
-        colors[ImGuiCol_FrameBg] = secondaryBackground;
-        colors[ImGuiCol_FrameBgHovered] = secondaryBackground;
-        colors[ImGuiCol_FrameBgActive] = secondaryBackground;
-        colors[ImGuiCol_Button] = secondaryBackground;
-        colors[ImGuiCol_ButtonHovered] = panelBackground;
-        colors[ImGuiCol_Header] = secondaryBackground;
-        colors[ImGuiCol_HeaderHovered] = panelBackground;
-        colors[ImGuiCol_Border] = border;
-        colors[ImGuiCol_Separator] = border;
-        colors[ImGuiCol_ScrollbarBg] = mainBackground;
-    }
+    const ImVec4* colors = style.Colors;
+    const auto& p = settings.palette;
+    colors[ImGuiCol_Text] = p.primaryText;
+    colors[ImGuiCol_TextDisabled] = p.secondaryText;
+    colors[ImGuiCol_WindowBg] = p.mainBackground;
+    colors[ImGuiCol_ChildBg] = p.panelBackground;
+    colors[ImGuiCol_PopupBg] = p.panelBackground;
+    colors[ImGuiCol_Border] = p.borders;
+    colors[ImGuiCol_FrameBg] = p.secondaryBackground;
+    colors[ImGuiCol_FrameBgHovered] = p.hoverBackground;
+    colors[ImGuiCol_FrameBgActive] = p.raisedElements;
+    colors[ImGuiCol_TitleBg] = p.mainBackground;
+    colors[ImGuiCol_TitleBgActive] = p.mainBackground;
+    colors[ImGuiCol_MenuBarBg] = p.toolbarBackground;
+    colors[ImGuiCol_Button] = p.secondaryBackground;
+    colors[ImGuiCol_ButtonHovered] = p.hoverBackground;
+    colors[ImGuiCol_ButtonActive] = p.selectionBlue;
+    colors[ImGuiCol_Header] = p.secondaryBackground;
+    colors[ImGuiCol_HeaderHovered] = p.hoverBackground;
+    colors[ImGuiCol_HeaderActive] = p.selectionBlue;
+    colors[ImGuiCol_CheckMark] = p.accent;
+    colors[ImGuiCol_SliderGrab] = p.accentMuted;
+    colors[ImGuiCol_SliderGrabActive] = p.accent;
+    colors[ImGuiCol_Separator] = p.borders;
+    colors[ImGuiCol_SeparatorHovered] = p.accent;
+    colors[ImGuiCol_ResizeGrip] = ImVec4(p.accent[0], p.accent[1], p.accent[2], 0.24f);
+    colors[ImGuiCol_ResizeGripHovered] = ImVec4(p.accent[0], p.accent[1], p.accent[2], 0.64f);
+    colors[ImGuiCol_ResizeGripActive] = p.accent;
+    colors[ImGuiCol_ScrollbarBg] = p.mainBackground;
+    colors[ImGuiCol_ScrollbarGrab] = p.secondaryText;
+    colors[ImGuiCol_ScrollbarGrabHovered] = p.mutedText;
+    colors[ImGuiCol_ScrollbarGrabActive] = p.selectionBlue;
+    colors[ImGuiCol_NavCursor] = p.accent;
 }
 
 bool DrawSplitter(const char* id, bool vertical, float* size, float minimum,
