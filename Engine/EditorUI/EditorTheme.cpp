@@ -25,7 +25,6 @@ void ApplyTheme(const ThemeSettings& settings) {
     style.IndentSpacing = 14.0f;
     style.SeparatorTextPadding = ImVec2(8.0f, 4.0f);
 
-    colors[ImGuiCol_TextDisabled] = light ? ImVec4(0.43f, 0.46f, 0.50f, 1.0f) : gray(128);
     const ImVec4* colors = style.Colors;
     const auto& p = settings.palette;
     colors[ImGuiCol_Text] = p.primaryText;
