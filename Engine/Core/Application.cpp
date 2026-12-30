@@ -35,6 +35,22 @@ namespace {
 
 // Scene/editor defaults and text icons are kept in this anonymous namespace
 // because they are implementation details of Application.
+
+// Icon text symbols for backward compatibility (Unicode icons).
+// These are used as fallback when PNG icon files are not available.
+#define ICON_TEXT_REFRESH "\uf021"
+#define ICON_TEXT_FOLDER "\uf015"
+#define ICON_TEXT_SCENE "\uf18b"
+#define ICON_TEXT_CODE "\uf121"
+#define ICON_TEXT_IMAGE "\uf03e"
+#define ICON_TEXT_DOCUMENT "\uf15b"
+#define ICON_TEXT_FILE "\uf15b"
+#define ICON_TEXT_SEARCH "\uf069"
+#define ICON_TEXT_EMPTY "\u25a1"
+#define ICON_TEXT_CUBE "\uf1b2"
+#define ICON_TEXT_SPHERE "\uf14a"
+#define ICON_TEXT_PLANE "\uf108"
+
 constexpr const char* DefaultScenePath = "Assets/Scenes/Untitled.scene.json";
 constexpr float RightDragThreshold = 5.0f;
 
@@ -43,6 +59,16 @@ enum class Icon {
     Refresh, Folder, Scene, Code, Image, Document, File, Search, Empty,
     Cube, Sphere, Plane, Count
 };
+
+// Old icon slot structure for backward compatibility.
+struct IconSlot {
+    std::string fileName;
+    Texture2D texture;
+    bool loaded = false;
+};
+
+// Global array of old icon slots - preserved for backward compatibility.
+extern std::vector<IconSlot> g_icons;
 
 // Icon manager for the new UE5-styled editor UI.
 // All new code should use Engine::EditorUI::IconManager::GetInstance() instead.
