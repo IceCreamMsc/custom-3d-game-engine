@@ -7,10 +7,27 @@
 ```cpp
 Application();
 ~Application();
+
 void Run();
-```
+
+void InitializeFrameState();
+bool EnterPlayModeInternal();
+void ExitPlayModeInternal();
+
+void RenderMenuBar();
+void RenderPopups();
+void RenderWorkspaceHeader();
+void RenderToolbar();
+void RenderCenterWorkspace();
+void RenderRightColumn();
+void RenderBottomPanel();
+
+void SaveSceneInternal(const std::string& path);
+void OpenSceneInternal(const std::string& path);
+void CreateNewSceneInternal();
 
 Copy and copy assignment are deleted.
+```
 
 ## `Engine::Scene`
 

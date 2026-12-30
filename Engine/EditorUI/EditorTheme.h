@@ -8,52 +8,41 @@ enum class ThemeMode {
     Light
 };
 
-/// @brief UE5-inspired dark charcoal color palette (normalized 0-1 float).
-struct UE5DarkPalette {
-    /// Main background (window, viewport)
-    ImVec4 mainBackground = {0.12f, 0.12f, 0.12f, 1.0f};  // #202020
-    /// Panel background (child panels, group boxes)
-    ImVec4 panelBackground = {0.14f, 0.14f, 0.14f, 1.0f};  // #242424
-    /// Secondary panel (toolbar, raised elements)
-    ImVec4 secondaryBackground = {0.15f, 0.15f, 0.15f, 1.0f};  // #262626
-    /// Toolbar background
-    ImVec4 toolbarBackground = {0.16f, 0.16f, 0.16f, 1.0f};  // #2B2B2B / #303030
-    /// Raised elements (cards, groups)
-    ImVec4 raisedElements = {0.22f, 0.22f, 0.22f, 1.0f};  // #383838
-    /// Hover background
-    ImVec4 hoverBackground = {0.26f, 0.26f, 0.26f, 1.0f};  // #414141
-    /// Borders / separators
-    ImVec4 borders = {0.09f, 0.09f, 0.09f, 1.0f};  // #181818
-    /// Primary text
-    ImVec4 primaryText = {0.89f, 0.89f, 0.89f, 1.0f};  // #E5E5E5
-    /// Secondary text
-    ImVec4 secondaryText = {0.64f, 0.64f, 0.64f, 1.0f};  // #A0A0A0
-    /// Muted text
-    ImVec4 mutedText = {0.47f, 0.47f, 0.47f, 1.0f};  // #777777
-    /// Selection blue (main)
-    ImVec4 selectionBlue = {0.0f, 0.48f, 0.80f, 1.0f};  // #007ACC
-    /// Selection blue (alternative)
-    ImVec4 selectionBlueAlt = {0.09f, 0.52f, 0.76f, 1.0f};  // #1685C5
-    /// Success color
-    ImVec4 success = {0.23f, 0.60f, 0.42f, 1.0f};  // #3B9B68
-    /// Warning color
-    ImVec4 warning = {0.84f, 0.62f, 0.22f, 1.0f};  // #D69E36
-    /// Error color
-    ImVec4 error = {0.85f, 0.32f, 0.31f, 1.0f};  // #D9534F
-    /// Accent color (used for active elements)
-    ImVec4 accent = {0.0f, 0.48f, 0.80f, 1.0f};  // #007ACC
-    /// Accent muted
-    ImVec4 accentMuted = {0.0f, 0.30f, 0.50f, 1.0f};
-};
-
 /// @brief Theme settings combining mode and optional custom overrides.
+/// This is the single source of truth for editor theme colors.
+/// All code should use ThemeSettings and ApplyTheme() instead of maintaining
+/// separate color definitions.
 struct ThemeSettings {
     ThemeMode mode = ThemeMode::Dark;
     bool useCustomColors = false;
-    UE5DarkPalette palette;
+    /// Primary text color (high legibility)
+    ImVec4 primaryText = {0.95f, 0.96f, 0.98f, 1.0f};
+    /// Secondary text color (muted, disabled)
+    ImVec4 secondaryText = {0.68f, 0.70f, 0.75f, 1.0f};
+    /// Muted text color (placeholders, hints)
+    ImVec4 mutedText = {0.55f, 0.57f, 0.62f, 1.0f};
+    /// Main background (window, viewport)
+    ImVec4 mainBackground = {0.09f, 0.02f, 0.16f, 1.0f};
+    /// Panel background (child panels, group boxes)
+    ImVec4 panelBackground = {0.12f, 0.05f, 0.18f, 1.0f};
+    /// Secondary panel (toolbar, cards, frames)
+    ImVec4 secondaryBackground = {0.16f, 0.08f, 0.22f, 1.0f};
+    /// Toolbar background
+    ImVec4 toolbarBackground = {0.20f, 0.12f, 0.28f, 0.55f};
+    /// Raised elements (cards, groups)
+    ImVec4 raisedElements = {0.22f, 0.22f, 0.22f, 1.0f};
+    /// Hover background
+    ImVec4 hoverBackground = {0.53f, 0.78f, 0.96f, 1.0f};
+    /// Borders / separators
+    ImVec4 borders = {0.30f, 0.32f, 0.38f, 1.0f};
+    /// Divider line
+    ImVec4 divider = {0.35f, 0.37f, 0.43f, 1.0f};
+    /// Focus ring
+    ImVec4 focusRing = {0.53f, 0.78f, 0.96f, 1.0f};
 };
 
 /// @brief Applies the given theme settings to Dear ImGui style.
+/// This is the single place that maps ThemeSettings to ImGui Col indices.
 void ApplyTheme(const ThemeSettings& settings);
 
 /// @brief Draws a draggable editor panel splitter and updates the target size.

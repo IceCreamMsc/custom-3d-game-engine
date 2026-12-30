@@ -205,6 +205,7 @@ void Editor::OpenScene(const std::string& path) {
         m_selectionState = SelectionState{};
         m_undoHistory.clear();
         m_undoIndex = 0;
+        m_unsavedChanges = false;
         AddLog("Opened scene: " + path, LogEntry::Type::Success);
     } else {
         AddLog("Failed to open scene: " + path, LogEntry::Type::Error);
@@ -220,6 +221,7 @@ void Editor::SaveScene() {
     const std::string& currentPath = m_app.GetScene().GetPath();
     if (!currentPath.empty()) {
         m_app.GetScene().Save(currentPath);
+        m_unsavedChanges = false;
         AddLog("Scene saved: " + currentPath, LogEntry::Type::Success);
     } else {
         SaveSceneAs();
@@ -234,6 +236,7 @@ void Editor::SaveSceneAs() {
     // Simple fixed path for now - in a real implementation would use a file dialog
     const std::string defaultPath = "untitled.gscene";
     m_app.GetScene().Save(defaultPath);
+    m_unsavedChanges = false;
     AddLog("Scene saved as: " + defaultPath, LogEntry::Type::Success);
 }
 
@@ -342,6 +345,9 @@ void Editor::HandleViewportInput(float deltaTime) {
 void Editor::DrawTransformGizmo(Object* selectedObj) {
     if (!selectedObj || m_selectionState.activeGizmo == GizmoHandleType::None) return;
 
+    // Determine if we're in local or world space based on modifier held
+    bool localSpace = IsKeyDown("LeftShift");  // Shift = local space
+
     // Draw translation/rotation/scale gizmo based on active state
     if (m_selectionState.activeGizmo == GizmoHandleType::Translate) {
         // Translation gizmo - draw 3 arrows for X, Y, Z
@@ -349,11 +355,14 @@ void Editor::DrawTransformGizmo(Object* selectedObj) {
         float handleSize = 0.5f;
 
         // X axis - red line
-        DrawLine3D({pos.x, pos.y, pos.z}, {pos.x + handleSize, pos.y, pos.z}, RED);
+        Color axisColor = localSpace ? DARK_RED : RED;
+        DrawLine3D({pos.x, pos.y, pos.z}, {pos.x + handleSize, pos.y, pos.z}, axisColor);
         // Y axis - green line
-        DrawLine3D({pos.x, pos.y, pos.z}, {pos.x, pos.y + handleSize, pos.z}, GREEN);
+        axisColor = localSpace ? DARK_GREEN : GREEN;
+        DrawLine3D({pos.x, pos.y, pos.z}, {pos.x, pos.y + handleSize, pos.z}, axisColor);
         // Z axis - blue line
-        DrawLine3D({pos.x, pos.y, pos.z}, {pos.x, pos.y, pos.z + handleSize}, BLUE);
+        axisColor = localSpace ? DARK_BLUE : BLUE;
+        DrawLine3D({pos.x, pos.y, pos.z}, {pos.x, pos.y, pos.z + handleSize}, axisColor);
     } else if (m_selectionState.activeGizmo == GizmoHandleType::Rotate) {
         // Rotation gizmo - draw circular arcs using lines
         Vector3 pos = selectedObj->transform.position;
@@ -574,10 +583,12 @@ void Editor::DrawOutliner() {
             }
             if (ImGuiMenuItem("Delete")) {
                 m_app.GetScene().RemoveObject(obj.id);
+                m_unsavedChanges = true;
                 AddLog("Deleted object: " + obj.name, LogEntry::Type::Success);
             }
             if (ImGuiMenuItem("Duplicate")) {
                 // Would duplicate the object
+                m_unsavedChanges = true;
                 AddLog("Duplicated object: " + obj.name, LogEntry::Type::Log);
             }
             ImGuiEndPopup();
@@ -1150,16 +1161,19 @@ void Editor::DrawPlaceActorButtons() {
     // Actor type buttons - using ActorType from header
     if (ImGuiButton("Cube", ImVec2(80, 28))) {
         m_app.GetScene().CreateObject(ObjectType::Cube, "New Cube");
+        m_unsavedChanges = true;
         AddLog("Added Cube to scene", LogEntry::Type::Success);
     }
     ImGuiSameLine();
     if (ImGuiButton("Sphere", ImVec2(80, 28))) {
         m_app.GetScene().CreateObject(ObjectType::Sphere, "New Sphere");
+        m_unsavedChanges = true;
         AddLog("Added Sphere to scene", LogEntry::Type::Success);
     }
     ImGuiSameLine();
     if (ImGuiButton("Empty", ImVec2(80, 28))) {
         m_app.GetScene().CreateObject(ObjectType::Empty, "New Empty");
+        m_unsavedChanges = true;
         AddLog("Added Empty to scene", LogEntry::Type::Success);
     }
     ImGuiSeparator();
@@ -1258,6 +1272,10 @@ void Editor::OnWindowResize(int width, int height) {
 // ------------------------------------------------------------
 
 void Editor::StartPlayMode() {
+    if (m_unsavedChanges) {
+        AddLog("Cannot start play mode: unsaved changes detected. Save or discard changes first.", LogEntry::Type::Error);
+        return;
+    }
     m_isPlaying = true;
     m_isPaused = false;
     AddLog("Play mode started", LogEntry::Type::Success);

@@ -362,6 +362,7 @@ private:
 
     bool m_isPlaying = false;
     bool m_isPaused = false;
+    bool m_unsavedChanges = false;
 
     // --- Viewport overlay ---
 

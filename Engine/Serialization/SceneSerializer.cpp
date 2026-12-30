@@ -148,6 +148,21 @@ bool ReadComponents(const Json& value, GameObject& object) {
         }
         object.hasScript = true;
     }
+    // Read health component (stored within ScriptComponent)
+    if (value.contains("health")) {
+        const Json& healthComponent = value["health"];
+        if (!healthComponent.is_object()) return false;
+        if (!ReadBool(healthComponent, "enabled", object.health.enabled) ||
+            !ReadFloat(healthComponent, "health", object.health.health)) return false;
+        object.hasHealth = true;
+    } else {
+        object.hasHealth = false;
+        object.health = {true, 100.0f};
+    }
+    // Read basic properties
+    object.active = value.value("active", object.active);
+    object.visible = value.value("visible", object.visible);
+    object.layer = value.value("layer", object.layer);
     return true;
 }
 
@@ -248,16 +263,30 @@ bool SceneSerializer::Save(const Scene& scene, const std::filesystem::path& path
                     {"source", object.script.source}
                 };
             }
+            // Health component (stored within ScriptComponent)
+            Json healthJson;
+            if (object.hasHealth) {
+                healthJson = {
+                    {"enabled", object.health.enabled},
+                    {"health", object.health.health}
+                };
+            } else {
+                healthJson = {{"enabled", true}, {"health", 100.0f}};
+            }
             document["objects"].push_back({
                 {"id", object.id},
                 {"name", object.name},
                 {"type", ObjectTypeName(object.type)},
+                {"active", object.active},
+                {"visible", object.visible},
+                {"layer", object.layer},
                 {"transform", {
                     {"position", ToJson(object.transform.position)},
                     {"rotation", ToJson(object.transform.rotation)},
                     {"scale", ToJson(object.transform.scale)}
                 }},
-                {"components", std::move(components)}
+                {"components", std::move(components)},
+                {"health", std::move(healthJson)}
             });
         }
 

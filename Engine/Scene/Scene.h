@@ -96,6 +96,9 @@ struct ScriptComponent {
         "function update(dt)\n"
         "    -- Example: game.translate(dt, 0, 0)\n"
         "end\n";
+    /// @brief Health value when the object has a health component.
+    /// Clamped to [0, 100] range; 0 means dead/disabled.
+    float health = 100.0f;
 };
 
 /// @brief A scene entity that stores direct component fields instead of virtual components.
@@ -117,15 +120,9 @@ struct GameObject {
     bool hasScript = false;
     ScriptComponent script;
     bool hasHealth = false;
-    ScriptComponent health;
     int layer = 0;
     bool active = true;
     bool visible = true;
-};
-
-struct healthComponent {
-    bool enabled = true;
-    float health = 100.0f;
 };
 
 /// @brief Owns GameObjects and provides creation, lookup, and removal operations.

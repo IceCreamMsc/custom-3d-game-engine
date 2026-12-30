@@ -471,6 +471,16 @@ int ScriptRuntime::SetObjectType(lua_State* state) {
     }
     const char* typeName = lua_tostring(state, 1);
     object->type = Engine::ParseObjectType(typeName, object->type) ? object->type : Engine::ObjectType::Empty;
+    // When object type changes, update dependent state
+    // If transitioning to/from Empty, reset relevant components
+    if (object->type == Engine::ObjectType::Empty) {
+        object->hasMeshRenderer = false;
+        object->hasCamera = false;
+        object->hasLight = false;
+        object->hasRigidBody = false;
+        object->hasCollider = false;
+        object->hasScript = false;
+    }
     return 0;
 }
 
@@ -542,11 +552,12 @@ int ScriptRuntime::GetHealth(lua_State* state) {
     if (object == nullptr) {
         return luaL_error(state, "no current object");
     }
-    // Health value is stored in the health component when hasHealth is true
+    // Health value is stored in the ScriptComponent when hasHealth is true
     if (object->hasHealth) {
-        // For now, return the health from ScriptComponent which stores the source
-        // In a full implementation, this would use a dedicated healthComponent
-        lua_pushnumber(state, 100.0f);  // default health
+        // Return the actual health value, clamped to valid range
+        float health = object->script.health;  // Will be added to ScriptComponent
+        health = std::max(0.0f, std::min(100.0f, health));
+        lua_pushnumber(state, health);
     } else {
         lua_pushnumber(state, 0.0f);
     }
@@ -559,10 +570,14 @@ int ScriptRuntime::SetHealth(lua_State* state) {
         return luaL_error(state, "no current object");
     }
     if (lua_isnumber(state, 1)) {
+        float health = static_cast<float>(lua_tonumber(state, 1));
+        // Validate health range [0, 100]
+        health = std::max(0.0f, std::min(100.0f, health));
         object->hasHealth = true;
-        // Store health in the ScriptComponent for now
-        // In a full implementation, use a dedicated healthComponent
+        object->script.health = health;
         object->script.enabled = true;
+    } else {
+        return luaL_error(state, "set_health expects a number");
     }
     return 0;
 }
@@ -587,14 +602,29 @@ int ScriptRuntime::SetScript(lua_State* state) {
         return luaL_error(state, "no current object");
     }
     if (lua_istable(state, 1)) {
-        // In a full implementation, would read script source from Lua table
-        // For now, just mark as having a script
+        // Read script properties from Lua table
         object->hasScript = true;
         object->script.enabled = true;
+        // sourcePath is optional; if present, update it
+        if (lua_getfield(state, 1, "sourcePath") != LUA_NOREF) {
+            if (lua_isstring(state, -1)) {
+                object->script.sourcePath = lua_tostring(state, -1);
+            }
+            lua_pop(state, 1);
+        }
+        // source is optional; if present, update it
+        if (lua_getfield(state, 1, "source") != LUA_NOREF) {
+            if (lua_isstring(state, -1)) {
+                object->script.source = lua_tostring(state, -1);
+            }
+            lua_pop(state, 1);
+        }
     } else if (lua_isstring(state, 1)) {
         object->hasScript = true;
         object->script.source = lua_tostring(state, 1);
         object->script.enabled = true;
+    } else {
+        return luaL_error(state, "set_script expects a table or string");
     }
     return 0;
 }
@@ -655,6 +685,10 @@ int ScriptRuntime::SetActive(lua_State* state) {
     }
     if (lua_isboolean(state, 1)) {
         object->active = lua_toboolean(state, 1);
+        // When object becomes inactive, also set visible to false for consistency
+        if (!object->active) {
+            object->visible = false;
+        }
     }
     return 0;
 }
@@ -675,6 +709,10 @@ int ScriptRuntime::SetVisible(lua_State* state) {
     }
     if (lua_isboolean(state, 1)) {
         object->visible = lua_toboolean(state, 1);
+        // When object is set to invisible, also set active to false for consistency
+        if (!object->visible) {
+            object->active = false;
+        }
     }
     return 0;
 }
@@ -695,6 +733,10 @@ int ScriptRuntime::SetEnabled(lua_State* state) {
     }
     if (lua_isboolean(state, 1)) {
         object->script.enabled = lua_toboolean(state, 1);
+        // When script is disabled, also disable the health component if present
+        if (!object->script.enabled && object->hasHealth) {
+            object->hasHealth = false;
+        }
     }
     return 0;
 }

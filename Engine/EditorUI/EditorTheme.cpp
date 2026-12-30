@@ -26,42 +26,41 @@ void ApplyTheme(const ThemeSettings& settings) {
     style.SeparatorTextPadding = ImVec2(8.0f, 4.0f);
 
     const ImVec4* colors = style.Colors;
-    const auto& p = settings.palette;
-    colors[ImGuiCol_Text] = p.primaryText;
-    colors[ImGuiCol_TextDisabled] = p.secondaryText;
-    colors[ImGuiCol_WindowBg] = p.mainBackground;
-    colors[ImGuiCol_ChildBg] = p.panelBackground;
-    colors[ImGuiCol_PopupBg] = p.panelBackground;
-    colors[ImGuiCol_Border] = p.borders;
-    colors[ImGuiCol_FrameBg] = p.secondaryBackground;
-    colors[ImGuiCol_FrameBgHovered] = p.hoverBackground;
-    colors[ImGuiCol_FrameBgActive] = p.raisedElements;
-    colors[ImGuiCol_TitleBg] = p.mainBackground;
-    colors[ImGuiCol_TitleBgActive] = p.mainBackground;
-    colors[ImGuiCol_MenuBarBg] = p.toolbarBackground;
-    colors[ImGuiCol_Button] = p.secondaryBackground;
-    colors[ImGuiCol_ButtonHovered] = p.hoverBackground;
-    colors[ImGuiCol_ButtonActive] = p.selectionBlue;
-    colors[ImGuiCol_Header] = p.secondaryBackground;
-    colors[ImGuiCol_HeaderHovered] = p.hoverBackground;
-    colors[ImGuiCol_HeaderActive] = p.selectionBlue;
-    colors[ImGuiCol_CheckMark] = p.accent;
-    colors[ImGuiCol_SliderGrab] = p.accentMuted;
-    colors[ImGuiCol_SliderGrabActive] = p.accent;
-    colors[ImGuiCol_Separator] = p.borders;
-    colors[ImGuiCol_SeparatorHovered] = p.accent;
-    colors[ImGuiCol_ResizeGrip] = ImVec4(p.accent[0], p.accent[1], p.accent[2], 0.24f);
-    colors[ImGuiCol_ResizeGripHovered] = ImVec4(p.accent[0], p.accent[1], p.accent[2], 0.64f);
-    colors[ImGuiCol_ResizeGripActive] = p.accent;
-    colors[ImGuiCol_ScrollbarBg] = p.mainBackground;
-    colors[ImGuiCol_ScrollbarGrab] = p.secondaryText;
-    colors[ImGuiCol_ScrollbarGrabHovered] = p.mutedText;
-    colors[ImGuiCol_ScrollbarGrabActive] = p.selectionBlue;
-    colors[ImGuiCol_NavCursor] = p.accent;
+    colors[ImGuiCol_Text] = settings.primaryText;
+    colors[ImGuiCol_TextDisabled] = settings.secondaryText;
+    colors[ImGuiCol_WindowBg] = settings.mainBackground;
+    colors[ImGuiCol_ChildBg] = settings.panelBackground;
+    colors[ImGuiCol_PopupBg] = settings.panelBackground;
+    colors[ImGuiCol_Border] = settings.borders;
+    colors[ImGuiCol_FrameBg] = settings.secondaryBackground;
+    colors[ImGuiCol_FrameBgHovered] = settings.hoverBackground;
+    colors[ImGuiCol_FrameBgActive] = settings.raisedElements;
+    colors[ImGuiCol_TitleBg] = settings.mainBackground;
+    colors[ImGuiCol_TitleBgActive] = settings.mainBackground;
+    colors[ImGuiCol_MenuBarBg] = settings.toolbarBackground;
+    colors[ImGuiCol_Button] = settings.secondaryBackground;
+    colors[ImGuiCol_ButtonHovered] = settings.hoverBackground;
+    colors[ImGuiCol_ButtonActive] = settings.selectionBlue;
+    colors[ImGuiCol_Header] = settings.secondaryBackground;
+    colors[ImGuiCol_HeaderHovered] = settings.hoverBackground;
+    colors[ImGuiCol_HeaderActive] = settings.selectionBlue;
+    colors[ImGuiCol_CheckMark] = settings.accent;
+    colors[ImGuiCol_SliderGrab] = settings.accentMuted;
+    colors[ImGuiCol_SliderGrabActive] = settings.accent;
+    colors[ImGuiCol_Separator] = settings.borders;
+    colors[ImGuiCol_SeparatorHovered] = settings.accent;
+    colors[ImGuiCol_ResizeGrip] = ImVec4(settings.accent[0], settings.accent[1], settings.accent[2], 0.24f);
+    colors[ImGuiCol_ResizeGripHovered] = ImVec4(settings.accent[0], settings.accent[1], settings.accent[2], 0.64f);
+    colors[ImGuiCol_ResizeGripActive] = settings.accent;
+    colors[ImGuiCol_ScrollbarBg] = settings.mainBackground;
+    colors[ImGuiCol_ScrollbarGrab] = settings.secondaryText;
+    colors[ImGuiCol_ScrollbarGrabHovered] = settings.mutedText;
+    colors[ImGuiCol_ScrollbarGrabActive] = settings.selectionBlue;
+    colors[ImGuiCol_NavCursor] = settings.accent;
 }
 
 bool DrawSplitter(const char* id, bool vertical, float* size, float minimum,
-    float maximum, float thickness, float length, float direction) {
+    float maximum, float thickness = 5.0f, float length = -1.0f, float direction = 1.0f) {
     const ImVec2 extent = vertical ? ImVec2(thickness, length) : ImVec2(length, thickness);
     ImGui::PushID(id);
     ImGui::InvisibleButton("##Splitter", extent, ImGuiButtonFlags_MouseButtonLeft);

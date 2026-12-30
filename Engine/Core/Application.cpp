@@ -1026,31 +1026,7 @@ void LoadIcons() {
 }
 
 void Application::Run() {
-    // --- Editor frame state ------------------------------------------------
-    // Most editor-only state remains local to Run so its lifetime and frame
-    // ownership are clear. Scene data remains in m_scene.
-    Camera3D camera{};
-    // Use primary camera from scene if available, otherwise use editor default
-    Vector3 primaryPosition = {8.0f, 6.0f, 8.0f};
-    Vector3 primaryTarget = {0.0f, 0.0f, 0.0f};
-    float primaryFov = 45.0f;
-    
-    if (m_scene.GetObjects().empty() == false) {
-        auto* primaryCamObj = m_scene.GetPrimaryCameraObject();
-        if (primaryCamObj != nullptr) {
-            // Use the primary camera object's position as the target
-            primaryTarget = primaryCamObj->transform.position;
-            // Position camera at a fixed distance behind and above the object
-            // Simple: place at (object.x - 5, object.y + 2, object.z)
-            primaryPosition = {primaryTarget.x - 5.0f, primaryTarget.y + 2.0f, primaryTarget.z};
-            primaryFov = primaryCamObj->camera.fieldOfView;
-        }
-    }
-    camera.position = primaryPosition;
-    camera.target = primaryTarget;
-    camera.up = {0.0f, 1.0f, 0.0f};
-    camera.fovy = primaryFov;
-    camera.projection = CAMERA_PERSPECTIVE;
+    InitializeFrameState();
 
     RenderTexture2D viewportTexture = LoadRenderTexture(1280, 720);
     bool wireframe = false;
@@ -1080,12 +1056,12 @@ void Application::Run() {
     char pendingRenameScriptName[128] = {};
     int centerWorkspaceTab = 0;
     float luaEditorFontSize = 15.0f;
-    bool sceneDirty = false;
-    bool editSceneWasDirty = false;
-    bool isPlaying = false;
-    bool isPaused = false;
-    Scene editSceneBackup;
-    std::unique_ptr<ScriptRuntime> scriptRuntime;
+    bool sceneDirty = m_sceneDirty;
+    bool editSceneWasDirty = m_editSceneWasDirty;
+    bool isPlaying = m_isPlaying;
+    bool isPaused = m_isPaused;
+    Scene editSceneBackup = m_editSceneBackup;
+    std::unique_ptr<ScriptRuntime> scriptRuntime = std::move(m_scriptRuntime);
     EditorUI::LuaScriptWorkspace scriptWorkspace;
     bool scriptEditorOpen = false;
     bool pendingScriptEditorOpen = false;
@@ -1409,39 +1385,6 @@ void Application::Run() {
         }
         pendingAction = PendingAction::None;
         pendingScenePath.clear();
-    };
-
-    const auto startPlayMode = [&]() {
-        editSceneBackup = m_scene;
-        editSceneWasDirty = sceneDirty;
-        scriptRuntime = std::make_unique<ScriptRuntime>(
-            m_scene, IsScriptKeyDown, WasScriptKeyPressed, WasScriptKeyReleased,
-            [&editorLogs](const std::string& message) {
-                editorLogs.push_back("[Lua] " + message);
-                if (editorLogs.size() > 500) editorLogs.erase(editorLogs.begin());
-            });
-        std::string error;
-        if (!scriptRuntime->Start(error)) {
-            scriptRuntime.reset();
-            m_scene = std::move(editSceneBackup);
-            status = "Script start failed: " + error;
-            return;
-        }
-        isPlaying = true;
-        isPaused = false;
-        sceneDirty = editSceneWasDirty;
-        status = "Play mode started";
-    };
-
-    const auto stopPlayMode = [&]() {
-        if (!isPlaying) return;
-        if (scriptRuntime) scriptRuntime->Stop();
-        scriptRuntime.reset();
-        m_scene = std::move(editSceneBackup);
-        isPlaying = false;
-        isPaused = false;
-        sceneDirty = editSceneWasDirty;
-        status = "Play mode stopped; editor scene restored";
     };
 
     const auto navigateBrowserTo = [&](const std::filesystem::path& destination, bool addHistory) {
@@ -1843,7 +1786,7 @@ void Application::Run() {
         if (!isPlaying) {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.13f, 0.35f, 0.23f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.18f, 0.46f, 0.30f, 1.0f));
-            if (ImGui::Button("Play", ImVec2(62, 0))) startPlayMode();
+            if (ImGui::Button("Play", ImVec2(62, 0))) EnterPlayModeInternal();
             ImGui::PopStyleColor(2);
         } else {
             if (ImGui::Button(isPaused ? "Resume" : "Pause", ImVec2(70, 0))) {
@@ -1851,7 +1794,7 @@ void Application::Run() {
                 status = isPaused ? "Play mode paused" : "Play mode resumed";
             }
             ImGui::SameLine();
-            if (ImGui::Button("Stop", ImVec2(62, 0))) stopPlayMode();
+            if (ImGui::Button("Stop", ImVec2(62, 0))) ExitPlayModeInternal();
         }
         ImGui::BeginDisabled(!isPlaying);
         if (isPlaying) {
@@ -3781,11 +3724,221 @@ void Application::Run() {
             (shuttingDown || GetTime() - lastPreferencesSaveAttempt >= 1.0)) {
             saveEditorPreferences(false);
         }
+
+        // Save play mode state back to member variables
+        m_sceneDirty = sceneDirty;
+        m_editSceneWasDirty = editSceneWasDirty;
+        m_isPlaying = isPlaying;
+        m_isPaused = isPaused;
+        m_editSceneBackup = std::move(editSceneBackup);
+        m_scriptRuntime = std::move(scriptRuntime);
     }
 
-    stopPlayMode();
     if (trackingRightClick) EnableCursor();
     UnloadRenderTexture(viewportTexture);
+}
+
+void Application::InitializeFrameState() {
+    Camera3D camera{};
+    // Use primary camera from scene if available, otherwise use editor default
+    Vector3 primaryPosition = {8.0f, 6.0f, 8.0f};
+    Vector3 primaryTarget = {0.0f, 0.0f, 0.0f};
+    float primaryFov = 45.0f;
+
+    if (m_scene.GetObjects().empty() == false) {
+        auto* primaryCamObj = m_scene.GetPrimaryCameraObject();
+        if (primaryCamObj != nullptr) {
+            // Use the primary camera object's position as the target
+            primaryTarget = primaryCamObj->transform.position;
+            // Position camera at a fixed distance behind and above the object
+            // Simple: place at (object.x - 5, object.y + 2, object.z)
+            primaryPosition = {primaryTarget.x - 5.0f, primaryTarget.y + 2.0f, primaryTarget.z};
+            primaryFov = primaryCamObj->camera.fieldOfView;
+        }
+    }
+    camera.position = primaryPosition;
+    camera.target = primaryTarget;
+    camera.up = {0.0f, 1.0f, 0.0f};
+    camera.fovy = primaryFov;
+    camera.projection = CAMERA_PERSPECTIVE;
+}
+
+bool Application::EnterPlayModeInternal() {
+    editSceneBackup = m_scene;
+    editSceneWasDirty = sceneDirty;
+    scriptRuntime = std::make_unique<ScriptRuntime>(
+        m_scene, IsScriptKeyDown, WasScriptKeyDown, WasScriptKeyPressed, WasScriptKeyReleased,
+        [&editorLogs](const std::string& message) {
+            editorLogs.push_back("[Lua] " + message);
+            if (editorLogs.size() > 500) editorLogs.erase(editorLogs.begin());
+        });
+    std::string error;
+    if (!scriptRuntime->Start(error)) {
+        scriptRuntime.reset();
+        m_scene = std::move(editSceneBackup);
+        status = "Script start failed: " + error;
+        return false;
+    }
+    isPlaying = true;
+    isPaused = false;
+    sceneDirty = editSceneWasDirty;
+    status = "Play mode started";
+    return true;
+}
+
+void Application::ExitPlayModeInternal() {
+    if (!isPlaying) return;
+    if (scriptRuntime) scriptRuntime->Stop();
+    scriptRuntime.reset();
+    m_scene = std::move(editSceneBackup);
+    isPlaying = false;
+    isPaused = false;
+    sceneDirty = editSceneWasDirty;
+    status = "Play mode stopped; editor scene restored";
+}
+
+void Application::RenderMenuBar() {
+    if (!ImGui::BeginMainMenuBar()) return;
+    if (ImGui::BeginMenu("File")) {
+        if (ImGui::MenuItem("New Scene", "Ctrl+N")) {
+            pendingAction = PendingAction::NewScene;
+        }
+        if (ImGui::MenuItem("Open Scene...", "Ctrl+O")) {
+            pendingAction = PendingAction::OpenScene;
+        }
+        if (ImGui::MenuItem("Save Scene", "Ctrl+S")) {
+            if (!m_sceneFilePath.empty()) {
+                saveScene(m_sceneFilePath);
+            } else {
+                pendingScenePath = m_sceneFilePath;
+                pendingAction = PendingAction::OpenScene;
+            }
+        }
+        if (ImGui::MenuItem("Save Scene As...")) {
+            pendingScenePath = m_sceneFilePath;
+            pendingAction = PendingAction::OpenScene;
+        }
+        if (ImGui::MenuItem("Exit")) {
+            exitRequested = true;
+        }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Edit")) {
+        if (ImGui::MenuItem("Undo", "Ctrl+Z")) {
+            // TODO: implement undo
+        }
+        if (ImGui::MenuItem("Redo", "Ctrl+Y")) {
+            // TODO: implement redo
+        }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Tools")) {
+        if (ImGui::MenuItem("Lua Script Editor", NULL, &scriptEditorOpen)) {
+            // toggle
+        }
+        ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Window")) {
+        if (ImGui::MenuItem("Outliner", NULL, &showOutliner)) {}
+        if (ImGui::MenuItem("Inspector", NULL, &showInspector)) {}
+        if (ImGui::MenuItem("Bottom Panel", NULL, &showBottomPanel)) {}
+        ImGui::EndMenu();
+    }
+    ImGui::EndMainMenuBar();
+}
+
+void Application::RenderPopups() {
+    // TODO: implement popups (object context, rename, etc.)
+    if (openObjectContext) {
+        ImGui::OpenPopup("Object Context");
+        if (ImGui::BeginPopup("Object Context")) {
+            if (ImGui::Selectable("Rename")) {
+                pendingRenameObjectId = contextObjectId;
+                pendingRenameObjectName[0] = '\0';
+            }
+            if (ImGui::Selectable("Duplicate")) {
+                // TODO: implement duplicate
+            }
+            if (ImGui::Selectable("Delete")) {
+                // TODO: implement delete
+            }
+            ImGui::EndPopup();
+        }
+    }
+}
+
+void Application::RenderWorkspaceHeader() {
+    ImGui::TextUnformatted("Engine Editor");
+    ImGui::SameLine();
+    if (ImGui::Button("Play##toolbar")) {
+        EnterPlayModeInternal();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Stop##toolbar") && isPlaying) {
+        ExitPlayModeInternal();
+    }
+}
+
+void Application::RenderToolbar() {
+    ImGui::SetNextItemWidth(-1);
+    if (ImGui::BeginToolBar()) {
+        // Toolbar icons would go here
+        // Using placeholder text for now
+        if (ImGui::ToolButton("Save", IconName::ToolbarSave)) {
+            if (!m_sceneFilePath.empty()) {
+                saveScene(m_sceneFilePath);
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::ToolButton("Undo", IconName::ToolbarUndo)) {
+            // TODO: implement undo
+        }
+        ImGui::SameLine();
+        if (ImGui::ToolButton("Redo", IconName::ToolbarRedo)) {
+            // TODO: implement redo
+        }
+        ImGui::SameLine();
+        if (ImGui::ToolButton("Play", IconName::ToolbarPlay)) {
+            EnterPlayModeInternal();
+        }
+        ImGui::SameLine();
+        if (ImGui::ToolButton("Stop", IconName::ToolbarStop) && isPlaying) {
+            ExitPlayModeInternal();
+        }
+        ImGui::EndToolBar();
+    }
+}
+
+void Application::RenderCenterWorkspace() {
+    ImGui::Text("Center Workspace");
+    // Scene view or Lua script editor based on tab
+    if (centerWorkspaceTab == 0) {
+        // Scene view - placeholder
+        ImGui::Text("Scene View");
+    } else if (centerWorkspaceTab == 1) {
+        // Lua script editor
+        ImGui::Text("Lua Script Editor");
+    }
+}
+
+void Application::RenderRightColumn() {
+    ImGui::Text("Right Column");
+    // Outliner or inspector based on settings
+    if (showOutliner) {
+        ImGui::Text("Outliner");
+    }
+    if (showInspector) {
+        ImGui::SameLine();
+        ImGui::Text("Inspector");
+    }
+}
+
+void Application::RenderBottomPanel() {
+    ImGui::Text("Bottom Panel");
+    // Asset browser, logs, or other panel
+    if (showBottomPanel) {
+        ImGui::Text("Assets / Logs");
+    }
 }
 
 void Application::DrawFrame() {}

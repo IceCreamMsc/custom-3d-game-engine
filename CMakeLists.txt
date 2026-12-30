@@ -7,14 +7,16 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
 
+# Pin third-party libraries to specific tags for reproducible builds
 FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git GIT_TAG 5.5)
-FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG master)
-FetchContent_Declare(rlimgui GIT_REPOSITORY https://github.com/raylib-extras/rlImGui.git GIT_TAG main)
+FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.90.4)
+FetchContent_Declare(rlimgui GIT_REPOSITORY https://github.com/raylib-extras/rlImGui.git GIT_TAG 2023.10)
 FetchContent_Declare(imgui_color_text_edit
     GIT_REPOSITORY https://github.com/BalazsJako/ImGuiColorTextEdit.git
     GIT_TAG ca2f9f1462e3b60e56351bc466acda448c5ea50d
 )
 FetchContent_Declare(nlohmann_json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG v3.11.3)
+# Use Lua 5.4.8 source directly via URL
 FetchContent_Declare(lua
     URL https://www.lua.org/ftp/lua-5.4.8.tar.gz
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
@@ -74,9 +76,19 @@ else()
     target_compile_options(imgui_color_text_edit PRIVATE -w)
 endif()
 
+# Deliberate source list - Engine modules only, excluding known problematic/incompatible files
 file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
-    "Engine/*.cpp"
+    "Engine/Core/*.cpp"
+    "Engine/Scene/*.cpp"
+    "Engine/Serialization/*.cpp"
+    "Engine/EditorUI/IconManager.cpp"
+    "Engine/EditorUI/EditorTheme.cpp"
+    "Engine/EditorUI/EditorPreferences.cpp"
+    "Engine/EditorUI/LuaCodeEditor.cpp"
+    "Engine/EditorUI/LuaScriptWorkspace.cpp"
+    "Engine/Scripting/ScriptRuntime.cpp"
 )
+# Explicitly exclude the incompatible EditorUI.cpp implementation
 list(FILTER ENGINE_SOURCES EXCLUDE REGEX "/Engine/EditorUI/EditorUI\\.cpp$")
 
 add_executable(GameEngine
