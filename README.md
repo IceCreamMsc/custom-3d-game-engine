@@ -111,11 +111,8 @@ end
 
 > [!WARNING]
 > Parts of the API documentation are ahead of the code:
-> - `new_vector3` and `vector4` are not registered.
 > - `object.find_object` needs an ID; calling it without one raises an error.
 > - `object.get_script()` returns two values (`enabled`, `sourcePath`), not a table.
-> - Several `object` property functions (for example mass, friction, layer and visibility)
->   are placeholders: setters do nothing and getters return fixed values.
 
 Filesystem, OS, module loading and debug libraries are not exposed, and each callback has an
 instruction budget. **Stop** restores the scene to its pre-play state.
@@ -165,6 +162,7 @@ npm run docs:dev
 | Lua scripts with Play / Pause / Stop | Audio |
 | Editor camera and preferences | Undo / redo (menu items are disabled) |
 | Collider and light guides | Asset importing and game packaging |
+| **Lua API: transform, camera, input, and object properties** | |
 
 ## 🤝 Contributing
 
