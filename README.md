@@ -111,8 +111,6 @@ end
 
 > [!WARNING]
 > Parts of the API documentation are ahead of the code:
-> - `object.find_object` needs an ID; calling it without one raises an error.
-> - `object.get_script()` returns two values (`enabled`, `sourcePath`), not a table.
 
 Filesystem, OS, module loading and debug libraries are not exposed, and each callback has an
 instruction budget. **Stop** restores the scene to its pre-play state.

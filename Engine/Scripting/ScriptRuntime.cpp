@@ -376,7 +376,13 @@ int ScriptRuntime::SetPrimary(lua_State* state) {
 
 int ScriptRuntime::findObject(lua_State* state) {
     ScriptRuntime* runtime = FromLua(state);
-    if (runtime == nullptr || !lua_isnumber(state, 1)) return luaL_error(state, "game.find_object expects an object ID");
+    if (runtime == nullptr) return luaL_error(state, "game.find_object requires a runtime");
+    // Optional ID parameter; if omitted, return nil
+    if (lua_isnone(state, 1) || lua_isnil(state, 1)) {
+        lua_pushnil(state);
+        return 1;
+    }
+    if (!lua_isnumber(state, 1)) return luaL_error(state, "game.find_object expects an object ID");
     std::uint64_t id = static_cast<std::uint64_t>(lua_tointeger(state, 1));
     GameObject* object = runtime->m_scene.FindObject(id);
     if (object == nullptr) {
