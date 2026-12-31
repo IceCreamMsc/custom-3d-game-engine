@@ -14,10 +14,15 @@ cmake_policy(SET CMP0169 OLD)
 # Pin third-party libraries to specific tags for reproducible builds
 FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git GIT_TAG 5.5)
 FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.90.4)
-FetchContent_Declare(rlimgui GIT_REPOSITORY https://github.com/raylib-extras/rlImGui.git GIT_TAG 2023.10)
+# rlImGui 2023.10 is not a published ref. Pin the last revision that still
+# targets the public ImGui API shipped by v1.90.4 (newer revisions use
+# ImGui::GetPlatformIO(), which is not available in that release).
+FetchContent_Declare(rlimgui GIT_REPOSITORY https://github.com/raylib-extras/rlImGui.git GIT_TAG 61008c09bbb104f0af2c1f2c90ebedf52a87fa30)
 FetchContent_Declare(imgui_color_text_edit
     GIT_REPOSITORY https://github.com/BalazsJako/ImGuiColorTextEdit.git
-    GIT_TAG ca2f9f1462e3b60e56351bc466acda448c5ea50d
+    # The latest revision targets ImGui 1.92 (PushItemFlag/PopItemFlag).
+    # This revision builds against ImGui 1.90.4.
+    GIT_TAG 0a88824f7de8d0bd11d8419066caa7d3469395c4
 )
 FetchContent_Declare(nlohmann_json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG v3.11.3)
 # Use Lua 5.4.8 source directly via URL
