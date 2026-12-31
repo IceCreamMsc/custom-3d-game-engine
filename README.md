@@ -47,6 +47,8 @@ cmake -S . -B build -G Ninja -DCMAKE_MAKE_PROGRAM='C:/msys64/mingw64/bin/ninja.e
 cmake --build build --config Release --parallel 4
 ```
 
+After cloning you can also just double-click `build.bat`, which configures and builds in one step.
+
 **3. Run** the launcher (or double-click it in Explorer):
 
 ```powershell
