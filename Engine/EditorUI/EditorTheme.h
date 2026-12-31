@@ -12,13 +12,13 @@ enum class ThemeMode {
 /// Color arrays contain normalized red, green, and blue components.
 struct ThemeSettings {
     ThemeMode mode = ThemeMode::Dark;
-    float accent[3] = {0.0f, 0.635f, 1.0f};
+    float accent[3] = {0.0f, 0.439f, 0.878f};
     bool useCustomColors = false;
-    float mainBackground[3] = {0.180f, 0.180f, 0.180f};
-    float panelBackground[3] = {0.180f, 0.180f, 0.180f};
-    float secondaryBackground[3] = {0.145f, 0.145f, 0.145f};
-    float text[3] = {0.80f, 0.80f, 0.80f};
-    float border[3] = {0.133f, 0.133f, 0.133f};
+    float mainBackground[3] = {0.082f, 0.082f, 0.082f};
+    float panelBackground[3] = {0.141f, 0.141f, 0.141f};
+    float secondaryBackground[3] = {0.059f, 0.059f, 0.059f};
+    float text[3] = {0.753f, 0.753f, 0.753f};
+    float border[3] = {0.059f, 0.059f, 0.059f};
 };
 
 void ApplyTheme(const ThemeSettings& settings);

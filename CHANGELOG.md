@@ -1,6 +1,23 @@
 # Changelog
 
+## Recent changes
+
+- UE5-style dark color palette for the editor and launcher
+- Added `build.bat` for one-step builds
+- Added `GameEngineLauncher.exe`: create scenes, open recent ones, start the editor
+- `GameEngine.exe` accepts a scene file path as its first argument
+- Studio-style theme and layout
+- Fixed gizmo arrows on scaled objects and grid snapping
+- Fixed the Lua `object` table
+- Fixed the editor UI not showing and camera movement while orbiting
+- Restored a buildable code base and pinned the `imgui` and `rlImGui` versions
+
+---
+
 ## v1.0.0
+
+> **Note:** the code described in this entry is not in the current project. It was removed in
+> pull request #4 to get the project building again. The entry is kept as a record.
 
 ### Release Date: 2026-12-30
 

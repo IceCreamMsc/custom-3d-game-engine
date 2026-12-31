@@ -17,20 +17,24 @@ cmake -S . -B build -G Ninja `
 cmake --build build --config Release --parallel 4
 ```
 
-The executable is written to:
+The executables are written to:
 
 ```text
+Builds\GameEngineLauncher.exe
 Builds\GameEngine.exe
 ```
 
 ## Run
 
 ```powershell
-$env:PATH='C:\msys64\mingw64\bin;'+$env:PATH
-.\Builds\GameEngine.exe
+.\Builds\GameEngineLauncher.exe
 ```
 
-The MinGW target is linked with `-static`.
+The launcher finds the project folder on its own, so it can also be double-clicked in Explorer. It
+creates scenes under `Assets/Scenes/`, lists recent ones and opens the editor. To skip it, run
+`.\Builds\GameEngine.exe` from the repository root, optionally followed by a scene file path.
+
+The MinGW targets are linked with `-static`.
 
 ## Run tests
 

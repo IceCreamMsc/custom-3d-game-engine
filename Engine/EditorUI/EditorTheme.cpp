@@ -35,25 +35,26 @@ void ApplyTheme(const ThemeSettings& settings) {
         const float value = static_cast<float>(level) / 255.0f;
         return ImVec4(value, value, value, 1.0f);
     };
+    const ImVec4 selection = light ? accentMuted : accent;
     ImVec4* colors = style.Colors;
-    colors[ImGuiCol_Text] = light ? ImVec4(0.12f, 0.13f, 0.15f, 1.0f) : gray(204);
+    colors[ImGuiCol_Text] = light ? ImVec4(0.12f, 0.13f, 0.15f, 1.0f) : gray(192);
     colors[ImGuiCol_TextDisabled] = light ? ImVec4(0.43f, 0.46f, 0.50f, 1.0f) : gray(128);
-    colors[ImGuiCol_WindowBg] = light ? ImVec4(0.88f, 0.89f, 0.91f, 1.0f) : gray(46);
-    colors[ImGuiCol_ChildBg] = light ? ImVec4(0.93f, 0.94f, 0.95f, 1.0f) : gray(46);
-    colors[ImGuiCol_PopupBg] = light ? ImVec4(0.96f, 0.96f, 0.97f, 0.99f) : gray(53);
-    colors[ImGuiCol_Border] = light ? ImVec4(0.75f, 0.77f, 0.80f, 1.0f) : gray(34);
-    colors[ImGuiCol_FrameBg] = light ? ImVec4(0.84f, 0.85f, 0.87f, 1.0f) : gray(37);
-    colors[ImGuiCol_FrameBgHovered] = light ? ImVec4(0.79f, 0.81f, 0.84f, 1.0f) : gray(53);
-    colors[ImGuiCol_FrameBgActive] = light ? ImVec4(0.74f, 0.76f, 0.80f, 1.0f) : gray(60);
+    colors[ImGuiCol_WindowBg] = light ? ImVec4(0.88f, 0.89f, 0.91f, 1.0f) : gray(21);
+    colors[ImGuiCol_ChildBg] = light ? ImVec4(0.93f, 0.94f, 0.95f, 1.0f) : gray(36);
+    colors[ImGuiCol_PopupBg] = light ? ImVec4(0.96f, 0.96f, 0.97f, 0.99f) : gray(56);
+    colors[ImGuiCol_Border] = light ? ImVec4(0.75f, 0.77f, 0.80f, 1.0f) : gray(15);
+    colors[ImGuiCol_FrameBg] = light ? ImVec4(0.84f, 0.85f, 0.87f, 1.0f) : gray(15);
+    colors[ImGuiCol_FrameBgHovered] = light ? ImVec4(0.79f, 0.81f, 0.84f, 1.0f) : gray(26);
+    colors[ImGuiCol_FrameBgActive] = light ? ImVec4(0.74f, 0.76f, 0.80f, 1.0f) : gray(26);
     colors[ImGuiCol_TitleBg] = colors[ImGuiCol_WindowBg];
     colors[ImGuiCol_TitleBgActive] = colors[ImGuiCol_WindowBg];
-    colors[ImGuiCol_MenuBarBg] = light ? ImVec4(0.83f, 0.84f, 0.86f, 1.0f) : gray(53);
-    colors[ImGuiCol_Button] = light ? ImVec4(0.82f, 0.83f, 0.85f, 1.0f) : gray(60);
-    colors[ImGuiCol_ButtonHovered] = light ? ImVec4(0.75f, 0.77f, 0.80f, 1.0f) : gray(74);
-    colors[ImGuiCol_ButtonActive] = accentMuted;
-    colors[ImGuiCol_Header] = light ? ImVec4(0.82f, 0.83f, 0.86f, 1.0f) : accentMuted;
-    colors[ImGuiCol_HeaderHovered] = light ? ImVec4(0.77f, 0.79f, 0.82f, 1.0f) : gray(66);
-    colors[ImGuiCol_HeaderActive] = accentMuted;
+    colors[ImGuiCol_MenuBarBg] = light ? ImVec4(0.83f, 0.84f, 0.86f, 1.0f) : gray(21);
+    colors[ImGuiCol_Button] = light ? ImVec4(0.82f, 0.83f, 0.85f, 1.0f) : gray(56);
+    colors[ImGuiCol_ButtonHovered] = light ? ImVec4(0.75f, 0.77f, 0.80f, 1.0f) : gray(87);
+    colors[ImGuiCol_ButtonActive] = selection;
+    colors[ImGuiCol_Header] = light ? ImVec4(0.82f, 0.83f, 0.86f, 1.0f) : accent;
+    colors[ImGuiCol_HeaderHovered] = light ? ImVec4(0.77f, 0.79f, 0.82f, 1.0f) : gray(56);
+    colors[ImGuiCol_HeaderActive] = selection;
     colors[ImGuiCol_CheckMark] = accent;
     colors[ImGuiCol_SliderGrab] = accentMuted;
     colors[ImGuiCol_SliderGrabActive] = accent;
@@ -63,10 +64,10 @@ void ApplyTheme(const ThemeSettings& settings) {
     colors[ImGuiCol_ResizeGripHovered] = ImVec4(settings.accent[0], settings.accent[1], settings.accent[2], 0.64f);
     colors[ImGuiCol_ResizeGripActive] = accent;
     colors[ImGuiCol_ScrollbarBg] = colors[ImGuiCol_WindowBg];
-    colors[ImGuiCol_ScrollbarGrab] = light ? ImVec4(0.68f, 0.70f, 0.73f, 1.0f) : gray(86);
-    colors[ImGuiCol_ScrollbarGrabHovered] = light ? ImVec4(0.58f, 0.60f, 0.64f, 1.0f) : gray(104);
+    colors[ImGuiCol_ScrollbarGrab] = light ? ImVec4(0.68f, 0.70f, 0.73f, 1.0f) : gray(87);
+    colors[ImGuiCol_ScrollbarGrabHovered] = light ? ImVec4(0.58f, 0.60f, 0.64f, 1.0f) : gray(128);
     colors[ImGuiCol_ScrollbarGrabActive] = accentMuted;
-    colors[ImGuiCol_NavHighlight] = accent;
+    colors[ImGuiCol_NavCursor] = accent;
 
     if (settings.useCustomColors) {
         const ImVec4 mainBackground(

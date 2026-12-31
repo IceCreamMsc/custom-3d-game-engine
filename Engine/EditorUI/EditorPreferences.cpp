@@ -51,11 +51,12 @@ bool MatchesColor(const float (&value)[3], float red, float green, float blue) {
         std::fabs(value[2] - blue) < 0.001f;
 }
 
-void UpgradeLegacyPurpleTheme(ThemeSettings& theme) {
-    if (theme.useCustomColors || !MatchesColor(theme.accent, 0.53f, 0.78f, 0.96f) ||
-        !MatchesColor(theme.mainBackground, 0.09f, 0.02f, 0.16f)) {
-        return;
-    }
+void UpgradeOldDefaultTheme(ThemeSettings& theme) {
+    const bool purple = MatchesColor(theme.accent, 0.53f, 0.78f, 0.96f) &&
+        MatchesColor(theme.mainBackground, 0.09f, 0.02f, 0.16f);
+    const bool studio = MatchesColor(theme.accent, 0.0f, 0.635f, 1.0f) &&
+        MatchesColor(theme.mainBackground, 0.18f, 0.18f, 0.18f);
+    if (theme.useCustomColors || (!purple && !studio)) return;
     const ThemeMode mode = theme.mode;
     theme = ThemeSettings{};
     theme.mode = mode;
@@ -123,7 +124,7 @@ bool LoadPreferences(EditorPreferences& preferences, std::string& error) {
         ReadColor(theme, "secondaryBackground", loaded.theme.secondaryBackground);
         ReadColor(theme, "text", loaded.theme.text);
         ReadColor(theme, "border", loaded.theme.border);
-        UpgradeLegacyPurpleTheme(loaded.theme);
+        UpgradeOldDefaultTheme(loaded.theme);
 
         const Json& layout = root.at("layout");
         loaded.layout.explorerHeight = layout.value("explorerHeight", loaded.layout.explorerHeight);
