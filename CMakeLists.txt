@@ -8,6 +8,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(FetchContent)
 
 # Pin third-party libraries to specific tags for reproducible builds
+# Fix: CMP0169 policy must be set BEFORE FetchContent_Declare for it to take effect
+cmake_policy(SET CMP0169 OLD)
+
+# Pin third-party libraries to specific tags for reproducible builds
 FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git GIT_TAG 5.5)
 FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.90.4)
 FetchContent_Declare(rlimgui GIT_REPOSITORY https://github.com/raylib-extras/rlImGui.git GIT_TAG 2023.10)
