@@ -32,39 +32,12 @@ public:
     void Run();
 
 private:
-    // Frame state initialization
-    void InitializeFrameState();
-
-    // Play mode management
-    bool EnterPlayModeInternal();
-    void ExitPlayModeInternal();
-
-    // UI rendering
-    void RenderMenuBar();
-    void RenderPopups();
-    void RenderWorkspaceHeader();
-    void RenderToolbar();
-    void RenderCenterWorkspace();
-    void RenderRightColumn();
-    void RenderBottomPanel();
-
-    // Scene/serialization helpers
-    void SaveSceneInternal(const std::string& path);
-    void OpenSceneInternal(const std::string& path);
-    void CreateNewSceneInternal();
+    void DrawFrame();
 
     Scene m_scene;
     std::uint64_t m_selectedObjectId = 0;
     std::string m_sceneFilePath;
     ImFont* m_codeFont = nullptr;
-
-    // Play mode state
-    bool m_sceneDirty = false;
-    bool m_editSceneWasDirty = false;
-    bool m_isPlaying = false;
-    bool m_isPaused = false;
-    Scene m_editSceneBackup;
-    std::unique_ptr<ScriptRuntime> m_scriptRuntime;
 };
 
 }

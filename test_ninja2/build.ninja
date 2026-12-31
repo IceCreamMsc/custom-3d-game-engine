@@ -1,5 +1,0 @@
-rule direct
-  command = C:\Windows\System32\where.exe cmd.exe
-  description = direct exe
-build alias: direct
-default alias
