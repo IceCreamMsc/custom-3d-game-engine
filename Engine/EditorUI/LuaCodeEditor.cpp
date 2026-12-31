@@ -114,6 +114,47 @@ LuaCodeEditor::LuaCodeEditor() {
     palette[static_cast<std::size_t>(TextEditor::PaletteIndex::CurrentLineFillInactive)] = IM_COL32(255, 255, 255, 5);
     palette[static_cast<std::size_t>(TextEditor::PaletteIndex::CurrentLineEdge)] = IM_COL32(139, 120, 246, 90);
     m_editor.SetPalette(palette);
+
+    // Set up completion callback for custom positioning (below-left on screen)
+    m_editor.SetCompletionCallback([this](const TextEditor::Coordinates& cursor_coordinate) -> bool {
+        // Get the text under the cursor to determine context
+        std::string word = m_editor.GetWordUnderCursor();
+        if (word.empty()) return false;
+
+        // Get candidates based on the word
+        auto candidates = CompletionCandidates(word);
+        if (candidates.empty()) return false;
+
+        // Open completion popup and position it below-left on screen
+        // Get the viewport position
+        ImGuiViewport* viewport = ImGui::GetMainViewport();
+        ImVec2 screen_pos = viewport->Pos + ImVec2(0, cursor_coordinate.mLine * m_editor.GetFontSize());
+
+        // Open popup at position below the cursor, aligned to left
+        ImGui::OpenPopup("##lua_completion");
+        ImGui::SetNextWindowPos(screen_pos + ImVec2(0, m_editor.GetFontSize()), ImGuiCond_Once);
+        ImGui::SetNextWindowSize(ImVec2(200, m_editor.GetFontSize() * static_cast<float>(candidates.size())), ImGuiCond_Once);
+
+        // Show the popup
+        if (ImGui::BeginPopup("##lua_completion")) {
+            // Sort and display candidates
+            std::sort(candidates.begin(), candidates.end());
+            candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
+
+            for (const auto& candidate : candidates) {
+                // Check if this is a keyword, API entry, etc.
+                if (ImGui::Selectable(candidate.c_str())) {
+                    // Insert the completed word at cursor position
+                    m_editor.SetCursorPos(cursor_coordinate);
+                    m_editor.InsertText(candidate);
+                    ImGui::EndPopup();
+                    return true;
+                }
+            }
+            ImGui::EndPopup();
+        }
+        return true;
+    });
 }
 
 TextEditor& LuaCodeEditor::Widget() {
