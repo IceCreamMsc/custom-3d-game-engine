@@ -475,7 +475,7 @@ void Editor::DrawToolbar() {
     if (ImGuiToolButton("##Save", "Save Scene", "##SaveIcon")) { SaveScene(); }
     ImGuiSeparator();
 
-    // Object creation
+    // Object creation tools (moved to be near gizmo mode controls)
     if (ImGuiToolButton("##Cube", "Cube", "##CubeIcon")) { CreateObject(ObjectType::Cube); }
     if (ImGuiToolButton("##Sphere", "Sphere", "##SphereIcon")) { CreateObject(ObjectType::Sphere); }
     if (ImGuiToolButton("##Plane", "Plane", "##PlaneIcon")) { CreateObject(ObjectType::Plane); }
