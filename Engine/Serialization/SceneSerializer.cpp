@@ -66,7 +66,7 @@ bool ReadComponents(const Json& value, GameObject& object) {
         const Json& component = value["meshRenderer"];
         if (!component.is_object() ||
             !ReadBool(component, "enabled", object.meshRenderer.enabled) ||
-            !ReadColor(component.value("tint", Json()), object.meshRenderer.tint) ||
+            !ReadColor(component.value("tint", Json{{120, 155, 190, 255}}), object.meshRenderer.tint) ||
             !ReadBool(component, "castShadows", object.meshRenderer.castShadows) ||
             !ReadBool(component, "receiveShadows", object.meshRenderer.receiveShadows)) return false;
         object.hasMeshRenderer = true;

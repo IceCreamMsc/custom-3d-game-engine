@@ -13,7 +13,11 @@ enum class ObjectType {
     Empty,
     Cube,
     Sphere,
-    Plane
+    Plane,
+    DirectionalLight,
+    PointLight,
+    SpotLight,
+    Camera
 };
 
 /// @brief Supported light component kinds.

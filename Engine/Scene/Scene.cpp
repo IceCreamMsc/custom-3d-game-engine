@@ -81,7 +81,10 @@ const char* ObjectTypeName(ObjectType type) {
     case ObjectType::Cube: return "Cube";
     case ObjectType::Sphere: return "Sphere";
     case ObjectType::Plane: return "Plane";
-    
+    case ObjectType::DirectionalLight: return "DirectionalLight";
+    case ObjectType::PointLight: return "PointLight";
+    case ObjectType::SpotLight: return "SpotLight";
+    case ObjectType::Camera: return "Camera";
     }
     return "Empty";
 }
@@ -110,7 +113,10 @@ bool ParseObjectType(const std::string& name, ObjectType& type) {
     else if (name == "Cube") type = ObjectType::Cube;
     else if (name == "Sphere") type = ObjectType::Sphere;
     else if (name == "Plane") type = ObjectType::Plane;
-    
+    else if (name == "DirectionalLight") type = ObjectType::DirectionalLight;
+    else if (name == "PointLight") type = ObjectType::PointLight;
+    else if (name == "SpotLight") type = ObjectType::SpotLight;
+    else if (name == "Camera") type = ObjectType::Camera;
     else return false;
     return true;
 }

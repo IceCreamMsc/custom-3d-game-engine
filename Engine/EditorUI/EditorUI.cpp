@@ -1187,19 +1187,19 @@ void Editor::DrawPlaceActorButtons() {
     }
     ImGuiSameLine();
     if (ImGuiButton("Point Light", ImVec2(80, 28))) {
-        m_app.GetScene().CreateObject(ObjectType::DirectionalLight, "Point Light");
+        m_app.GetScene().CreateObject(ObjectType::PointLight, "Point Light");
         AddLog("Added Point Light", LogEntry::Type::Success);
     }
     ImGuiSameLine();
     if (ImGuiButton("Spot Light", ImVec2(80, 28))) {
-        m_app.GetScene().CreateObject(ObjectType::DirectionalLight, "Spot Light");
+        m_app.GetScene().CreateObject(ObjectType::SpotLight, "Spot Light");
         AddLog("Added Spot Light", LogEntry::Type::Success);
     }
     ImGuiSeparator();
 
     // Camera
     if (ImGuiButton("Camera", ImVec2(80, 28))) {
-        m_app.GetScene().CreateObject(ObjectType::DirectionalLight, "Camera");
+        m_app.GetScene().CreateObject(ObjectType::Camera, "Camera");
         AddLog("Added Camera", LogEntry::Type::Success);
     }
 
