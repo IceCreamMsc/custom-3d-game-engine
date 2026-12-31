@@ -2,6 +2,7 @@
 
 ## Recent changes
 
+- UE5-style dark color palette for the editor and launcher
 - Added `build.bat` for one-step builds
 - Added `GameEngineLauncher.exe`: create scenes, open recent ones, start the editor
 - `GameEngine.exe` accepts a scene file path as its first argument

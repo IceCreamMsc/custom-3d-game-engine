@@ -94,7 +94,7 @@ void RunLauncher(const std::filesystem::path& root, const std::filesystem::path&
 
     while (!finished && !WindowShouldClose()) {
         BeginDrawing();
-        ClearBackground(Color{46, 46, 46, 255});
+        ClearBackground(Color{21, 21, 21, 255});
         rlImGuiBegin();
 
         ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));

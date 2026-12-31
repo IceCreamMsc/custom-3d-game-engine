@@ -189,11 +189,14 @@ if(BUILD_TESTING)
     add_executable(EditorPreferencesTests
         Tests/EditorPreferencesTests.cpp
         Engine/EditorUI/EditorPreferences.cpp
+        Engine/EditorUI/EditorTheme.cpp
     )
     target_include_directories(EditorPreferencesTests PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${nlohmann_json_SOURCE_DIR}/include
+        ${imgui_SOURCE_DIR}
     )
+    target_link_libraries(EditorPreferencesTests PRIVATE imgui)
     add_test(NAME EditorPreferencesTests COMMAND EditorPreferencesTests)
 
     add_executable(LuaScriptWorkspaceTests

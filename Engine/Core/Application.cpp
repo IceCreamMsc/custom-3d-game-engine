@@ -795,7 +795,7 @@ void DrawSceneObject(const GameObject& object, bool selected, bool wireframe) {
 
     if (object.hasMeshRenderer && object.meshRenderer.enabled) {
         const Color color = object.meshRenderer.tint;
-        const Color outline = selected ? Color{0, 162, 255, 255} : Color{43, 52, 65, 255};
+        const Color outline = selected ? Color{255, 170, 0, 255} : Color{21, 21, 21, 255};
         switch (object.type) {
         case ObjectType::Cube:
             if (!wireframe) DrawCube({0.0f, 0.0f, 0.0f}, 1.0f, 1.0f, 1.0f, color);
@@ -1386,7 +1386,7 @@ void Application::Run(const std::string& startupScene) {
         }
 
         BeginDrawing();
-        ClearBackground(Color{46, 46, 46, 255});
+        ClearBackground(Color{21, 21, 21, 255});
 
         // --- ImGui host and menu bar ---------------------------------------
         rlImGuiBegin();
@@ -1730,10 +1730,9 @@ void Application::Run(const std::string& startupScene) {
         ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX() + 8.0f,
             ImGui::GetWindowWidth() - playControlsWidth));
         if (!isPlaying) {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.13f, 0.35f, 0.23f, 1.0f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.18f, 0.46f, 0.30f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.545f, 0.761f, 0.290f, 1.0f));
             if (ImGui::Button("Play", ImVec2(62, 0))) startPlayMode();
-            ImGui::PopStyleColor(2);
+            ImGui::PopStyleColor();
         } else {
             if (ImGui::Button(isPaused ? "Resume" : "Pause", ImVec2(70, 0))) {
                 isPaused = !isPaused;
@@ -2133,7 +2132,7 @@ void Application::Run(const std::string& startupScene) {
         }
 
         BeginTextureMode(viewportTexture);
-        ClearBackground(Color{56, 56, 58, 255});
+        ClearBackground(Color{36, 36, 36, 255});
         BeginMode3D(camera);
         if (showGrid) {
             DrawEditorGrid();

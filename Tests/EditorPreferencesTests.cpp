@@ -1,5 +1,7 @@
 #include "Engine/EditorUI/EditorPreferences.h"
 
+#include "imgui.h"
+
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -13,6 +15,18 @@ namespace {
 bool Check(bool condition, const char* message) {
     if (!condition) std::cerr << message << '\n';
     return condition;
+}
+
+bool Near(float value, int level) {
+    return std::fabs(value - static_cast<float>(level) / 255.0f) < 0.003f;
+}
+
+bool Near(const ImVec4& color, int red, int green, int blue) {
+    return Near(color.x, red) && Near(color.y, green) && Near(color.z, blue);
+}
+
+bool Near(const float (&color)[3], int red, int green, int blue) {
+    return Near(color[0], red) && Near(color[1], green) && Near(color[2], blue);
 }
 
 struct TempDirectoryCleanup {
@@ -87,8 +101,33 @@ int main() {
     if (!Check(Engine::EditorUI::LoadPreferences(upgraded, error), error.c_str())) return 1;
     if (!Check(Engine::EditorUI::PreferencesEqual(upgraded, Engine::EditorUI::EditorPreferences{}),
             "The old purple default theme was not upgraded.")) return 1;
-    if (!Check(upgraded.theme.accent[0] == 0.0f && upgraded.theme.accent[2] == 1.0f,
-            "The default accent is not the studio blue.")) return 1;
+    const Engine::EditorUI::ThemeSettings defaults;
+    if (!Check(Near(defaults.accent, 0, 112, 224), "The default accent is not UE5 blue.")) return 1;
+    if (!Check(Near(defaults.mainBackground, 21, 21, 21) && Near(defaults.panelBackground, 36, 36, 36) &&
+            Near(defaults.secondaryBackground, 15, 15, 15) && Near(defaults.text, 192, 192, 192),
+            "The default palette is not the UE5 one.")) return 1;
+
+    ImGui::CreateContext();
+    Engine::EditorUI::ApplyTheme(defaults);
+    const ImVec4* colors = ImGui::GetStyle().Colors;
+    const bool applied = Near(colors[ImGuiCol_WindowBg], 21, 21, 21) &&
+        Near(colors[ImGuiCol_ChildBg], 36, 36, 36) && Near(colors[ImGuiCol_FrameBg], 15, 15, 15) &&
+        Near(colors[ImGuiCol_Button], 56, 56, 56) && Near(colors[ImGuiCol_ButtonActive], 0, 112, 224) &&
+        Near(colors[ImGuiCol_Header], 0, 112, 224);
+    ImGui::DestroyContext();
+    if (!Check(applied, "ApplyTheme does not use the UE5 colors.")) return 1;
+
+    {
+        std::ofstream studio(preferenceFile, std::ios::trunc);
+        studio << R"({"version":1,"theme":{"mode":"dark","useCustomColors":false,)"
+               << R"("accent":[0.0,0.635,1.0],"mainBackground":[0.18,0.18,0.18],)"
+               << R"("panelBackground":[0.18,0.18,0.18],"secondaryBackground":[0.145,0.145,0.145],)"
+               << R"("text":[0.8,0.8,0.8],"border":[0.133,0.133,0.133]},"layout":{}})";
+    }
+    Engine::EditorUI::EditorPreferences fromStudio;
+    if (!Check(Engine::EditorUI::LoadPreferences(fromStudio, error), error.c_str())) return 1;
+    if (!Check(Engine::EditorUI::PreferencesEqual(fromStudio, Engine::EditorUI::EditorPreferences{}),
+            "The saved studio default theme was not upgraded.")) return 1;
     {
         std::ofstream custom(preferenceFile, std::ios::trunc);
         custom << R"({"version":1,"theme":{"mode":"dark","accent":[0.9,0.2,0.2],)"
