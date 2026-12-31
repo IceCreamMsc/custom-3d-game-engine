@@ -115,7 +115,7 @@ LuaCodeEditor::LuaCodeEditor() {
     palette[static_cast<std::size_t>(TextEditor::PaletteIndex::CurrentLineEdge)] = IM_COL32(139, 120, 246, 90);
     m_editor.SetPalette(palette);
 
-    // Set up completion callback for custom positioning (below-left on screen)
+    // Set up completion callback for below-cursor positioning (VS Code behavior)
     m_editor.SetCompletionCallback([this](const TextEditor::Coordinates& cursor_coordinate) -> bool {
         // Get the text under the cursor to determine context
         std::string word = m_editor.GetWordUnderCursor();
@@ -125,14 +125,17 @@ LuaCodeEditor::LuaCodeEditor() {
         auto candidates = CompletionCandidates(word);
         if (candidates.empty()) return false;
 
-        // Open completion popup and position it below-left on screen
-        // Get the viewport position
+        // Open completion popup positioned below cursor (VS Code behavior)
+        // Get the viewport position and convert editor cursor to screen position
         ImGuiViewport* viewport = ImGui::GetMainViewport();
-        ImVec2 screen_pos = viewport->Pos + ImVec2(0, cursor_coordinate.mLine * m_editor.GetFontSize());
-
-        // Open popup at position below the cursor, aligned to left
+        // Position below the cursor, including x-offset within the line
+        ImVec2 cursor_screen_pos = viewport->Pos + ImVec2(
+            cursor_coordinate.mColumn * m_editor.GetFontSize(),
+            cursor_coordinate.mLine * m_editor.GetFontSize()
+        );
+        // Open popup at position below the cursor
         ImGui::OpenPopup("##lua_completion");
-        ImGui::SetNextWindowPos(screen_pos + ImVec2(0, m_editor.GetFontSize()), ImGuiCond_Once);
+        ImGui::SetNextWindowPos(cursor_screen_pos + ImVec2(0, m_editor.GetFontSize()), ImGuiCond_Once);
         ImGui::SetNextWindowSize(ImVec2(200, m_editor.GetFontSize() * static_cast<float>(candidates.size())), ImGuiCond_Once);
 
         // Show the popup
