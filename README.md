@@ -47,11 +47,15 @@ cmake -S . -B build -G Ninja -DCMAKE_MAKE_PROGRAM='C:/msys64/mingw64/bin/ninja.e
 cmake --build build --config Release --parallel 4
 ```
 
-**3. Run** from the repository root:
+**3. Run** the launcher (or double-click it in Explorer):
 
 ```powershell
-.\Builds\GameEngine.exe
+.\Builds\GameEngineLauncher.exe
 ```
+
+The launcher creates scenes, lists recent ones and opens the editor. `Builds\GameEngine.exe` still
+starts the editor directly when run from the repository root, and accepts a scene file path as its
+first argument.
 
 **4. Test** (optional):
 
@@ -111,6 +115,11 @@ end
 
 > [!WARNING]
 > Parts of the API documentation are ahead of the code:
+> - `new_vector3` and `vector4` are not registered.
+> - `object.find_object` needs an ID; calling it without one raises an error.
+> - `object.get_script()` returns two values (`enabled`, `sourcePath`), not a table.
+> - Several `object` property functions (for example mass, friction, layer and visibility)
+>   are placeholders: setters do nothing and getters return fixed values.
 
 Filesystem, OS, module loading and debug libraries are not exposed, and each callback has an
 instruction budget. **Stop** restores the scene to its pre-play state.
@@ -160,7 +169,6 @@ npm run docs:dev
 | Lua scripts with Play / Pause / Stop | Audio |
 | Editor camera and preferences | Undo / redo (menu items are disabled) |
 | Collider and light guides | Asset importing and game packaging |
-| **Lua API: transform, camera, input, and object properties** | |
 
 ## 🤝 Contributing
 

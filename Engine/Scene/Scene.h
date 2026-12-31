@@ -13,11 +13,7 @@ enum class ObjectType {
     Empty,
     Cube,
     Sphere,
-    Plane,
-    DirectionalLight,
-    PointLight,
-    SpotLight,
-    Camera
+    Plane
 };
 
 /// @brief Supported light component kinds.
@@ -88,8 +84,6 @@ struct ColliderComponent {
     float radius = 0.5f;
     float height = 2.0f;
     bool isTrigger = false;
-    float friction = 0.5f;
-    float bounciness = 0.0f;
 };
 
 /// @brief Lua source and file-backed script attachment.
@@ -100,9 +94,6 @@ struct ScriptComponent {
         "function update(dt)\n"
         "    -- Example: game.translate(dt, 0, 0)\n"
         "end\n";
-    /// @brief Health value when the object has a health component.
-    /// Clamped to [0, 100] range; 0 means dead/disabled.
-    float health = 100.0f;
 };
 
 /// @brief A scene entity that stores direct component fields instead of virtual components.
@@ -124,9 +115,12 @@ struct GameObject {
     bool hasScript = false;
     ScriptComponent script;
     bool hasHealth = false;
-    int layer = 0;
-    bool active = true;
-    bool visible = true;
+    ScriptComponent health;
+};
+
+struct healthComponent {
+    bool enabled = true;
+    float health = 100.0f;
 };
 
 /// @brief Owns GameObjects and provides creation, lookup, and removal operations.
@@ -144,14 +138,6 @@ public:
     bool RemoveObject(std::uint64_t id);
     GameObject* FindObject(std::uint64_t id);
     const GameObject* FindObject(std::uint64_t id) const;
-
-    /// @brief Get the object with the primary camera, if any.
-    /// @return GameObject with CameraComponent.primary == true, or nullptr.
-    GameObject* GetPrimaryCameraObject();
-
-    /// @brief Get the primary camera component settings.
-    /// @return CameraComponent if a primary camera exists, otherwise default.
-    CameraComponent GetPrimaryCameraComponent() const;
 
 private:
     std::string m_name;

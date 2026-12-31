@@ -66,7 +66,7 @@ void ApplyTheme(const ThemeSettings& settings) {
     colors[ImGuiCol_ScrollbarGrab] = light ? ImVec4(0.68f, 0.70f, 0.73f, 1.0f) : gray(86);
     colors[ImGuiCol_ScrollbarGrabHovered] = light ? ImVec4(0.58f, 0.60f, 0.64f, 1.0f) : gray(104);
     colors[ImGuiCol_ScrollbarGrabActive] = accentMuted;
-    colors[ImGuiCol_NavHighlight] = accent;
+    colors[ImGuiCol_NavCursor] = accent;
 
     if (settings.useCustomColors) {
         const ImVec4 mainBackground(

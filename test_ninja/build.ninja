@@ -1,5 +1,0 @@
-rule touch
-  command = cmd /c echo hello > $out
-  description = touching $out
-build out.txt: touch
-default out.txt

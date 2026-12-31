@@ -66,7 +66,7 @@ bool ReadComponents(const Json& value, GameObject& object) {
         const Json& component = value["meshRenderer"];
         if (!component.is_object() ||
             !ReadBool(component, "enabled", object.meshRenderer.enabled) ||
-            !ReadColor(component.value("tint", Json{{120, 155, 190, 255}}), object.meshRenderer.tint) ||
+            !ReadColor(component.value("tint", Json()), object.meshRenderer.tint) ||
             !ReadBool(component, "castShadows", object.meshRenderer.castShadows) ||
             !ReadBool(component, "receiveShadows", object.meshRenderer.receiveShadows)) return false;
         object.hasMeshRenderer = true;
@@ -148,24 +148,6 @@ bool ReadComponents(const Json& value, GameObject& object) {
         }
         object.hasScript = true;
     }
-    // Read health component (stored within ScriptComponent)
-    if (value.contains("health")) {
-        const Json& healthComponent = value["health"];
-        if (!healthComponent.is_object()) return false;
-        bool healthEnabled = false;
-        float healthValue = 100.0f;
-        if (!ReadBool(healthComponent, "enabled", healthEnabled) ||
-            !ReadFloat(healthComponent, "health", healthValue)) return false;
-        object.hasHealth = healthEnabled;
-        object.script.health = healthValue;
-    } else {
-        object.hasHealth = false;
-        object.script.health = 100.0f;
-    }
-    // Read basic properties
-    object.active = value.value("active", object.active);
-    object.visible = value.value("visible", object.visible);
-    object.layer = value.value("layer", object.layer);
     return true;
 }
 
@@ -266,25 +248,16 @@ bool SceneSerializer::Save(const Scene& scene, const std::filesystem::path& path
                     {"source", object.script.source}
                 };
             }
-            // Health component (stored within ScriptComponent)
-            Json healthJson = {
-                {"enabled", object.hasHealth},
-                {"health", object.hasHealth ? object.script.health : 100.0f}
-            };
             document["objects"].push_back({
                 {"id", object.id},
                 {"name", object.name},
                 {"type", ObjectTypeName(object.type)},
-                {"active", object.active},
-                {"visible", object.visible},
-                {"layer", object.layer},
                 {"transform", {
                     {"position", ToJson(object.transform.position)},
                     {"rotation", ToJson(object.transform.rotation)},
                     {"scale", ToJson(object.transform.scale)}
                 }},
-                {"components", std::move(components)},
-                {"health", std::move(healthJson)}
+                {"components", std::move(components)}
             });
         }
 

@@ -3,14 +3,11 @@
 #include "Engine/Scene/Scene.h"
 
 #include <cstdint>
-#include <memory>
 #include <string>
 
 struct ImFont;
 
 namespace Engine {
-
-class ScriptRuntime;
 
 /// @brief Owns the top-level application window and editor frame loop.
 ///
@@ -32,24 +29,15 @@ public:
     ///
     /// The frame loop owns viewport rendering, editor panels, play mode, and
     /// scene/script UI actions. This method does not return until shutdown.
-    void Run();
+    void Run(const std::string& startupScene = {});
 
 private:
-    // Frame state initialization
-    Camera3D InitializeFrameState();
+    void DrawFrame();
 
     Scene m_scene;
     std::uint64_t m_selectedObjectId = 0;
     std::string m_sceneFilePath;
     ImFont* m_codeFont = nullptr;
-
-    // Play mode state
-    bool m_sceneDirty = false;
-    bool m_editSceneWasDirty = false;
-    bool m_isPlaying = false;
-    bool m_isPaused = false;
-    Scene m_editSceneBackup;
-    std::unique_ptr<ScriptRuntime> m_scriptRuntime;
 };
 
 }

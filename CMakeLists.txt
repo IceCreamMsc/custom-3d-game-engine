@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
-project(GameEngine VERSION 0.1.0 LANGUAGES C CXX)
+project(GameEngine VERSION 1.0.0 LANGUAGES C CXX)
+
+if(WIN32)
+    enable_language(RC)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -7,25 +11,14 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
 
-# Pin third-party libraries to specific tags for reproducible builds
-# Fix: CMP0169 policy must be set BEFORE FetchContent_Declare for it to take effect
-cmake_policy(SET CMP0169 OLD)
-
-# Pin third-party libraries to specific tags for reproducible builds
 FetchContent_Declare(raylib GIT_REPOSITORY https://github.com/raysan5/raylib.git GIT_TAG 5.5)
-FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.90.4)
-# rlImGui 2023.10 is not a published ref. Pin the last revision that still
-# targets the public ImGui API shipped by v1.90.4 (newer revisions use
-# ImGui::GetPlatformIO(), which is not available in that release).
-FetchContent_Declare(rlimgui GIT_REPOSITORY https://github.com/raylib-extras/rlImGui.git GIT_TAG 61008c09bbb104f0af2c1f2c90ebedf52a87fa30)
+FetchContent_Declare(imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG 34e18a4b854a19f7fe8bb4e1185d3e332ab0950f)
+FetchContent_Declare(rlimgui GIT_REPOSITORY https://github.com/raylib-extras/rlImGui.git GIT_TAG 5c17e70e98ae9f50ca94bdcad0e3b3536b46a203)
 FetchContent_Declare(imgui_color_text_edit
     GIT_REPOSITORY https://github.com/BalazsJako/ImGuiColorTextEdit.git
-    # The latest revision targets ImGui 1.92 (PushItemFlag/PopItemFlag).
-    # This revision builds against ImGui 1.90.4.
-    GIT_TAG 0a88824f7de8d0bd11d8419066caa7d3469395c4
+    GIT_TAG ca2f9f1462e3b60e56351bc466acda448c5ea50d
 )
 FetchContent_Declare(nlohmann_json GIT_REPOSITORY https://github.com/nlohmann/json.git GIT_TAG v3.11.3)
-# Use Lua 5.4.8 source directly via URL
 FetchContent_Declare(lua
     URL https://www.lua.org/ftp/lua-5.4.8.tar.gz
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
@@ -85,61 +78,13 @@ else()
     target_compile_options(imgui_color_text_edit PRIVATE -w)
 endif()
 
-# Deliberate source list - Engine modules only, excluding known problematic/incompatible files
 file(GLOB_RECURSE ENGINE_SOURCES CONFIGURE_DEPENDS
-    "Engine/Core/*.cpp"
-    "Engine/Scene/*.cpp"
-    "Engine/Serialization/*.cpp"
-    "Engine/EditorUI/IconManager.cpp"
-    "Engine/EditorUI/EditorTheme.cpp"
-    "Engine/EditorUI/EditorPreferences.cpp"
-    "Engine/EditorUI/LuaCodeEditor.cpp"
-    "Engine/EditorUI/LuaScriptWorkspace.cpp"
-    "Engine/Scripting/ScriptRuntime.cpp"
+    "Engine/*.cpp"
 )
-# Explicitly exclude the incompatible EditorUI.cpp implementation
 list(FILTER ENGINE_SOURCES EXCLUDE REGEX "/Engine/EditorUI/EditorUI\\.cpp$")
 
-# Launcher source
-file(GLOB_RECURSE LAUNCHER_SOURCES
-    "Source/Launcher.cpp"
-    "Source/Launcher.h"
-)
-
-add_executable(GameEngineLauncher
-    Source/main.cpp
-    ${ENGINE_SOURCES}
-    ${LAUNCHER_SOURCES}
-)
-
-target_include_directories(GameEngineLauncher PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${raylib_SOURCE_DIR}/src
-    ${rlimgui_SOURCE_DIR}
-    ${imgui_SOURCE_DIR}
-    ${imgui_color_text_edit_SOURCE_DIR}
-    ${lua_SOURCE_DIR}/src
-)
-
-target_link_libraries(GameEngineLauncher PRIVATE raylib rlimgui imgui_color_text_edit nlohmann_json::nlohmann_json lua)
-
-if(MINGW)
-    target_link_options(GameEngineLauncher PRIVATE -static)
-endif()
-
-if(MSVC)
-    target_compile_options(GameEngineLauncher PRIVATE /W4 /permissive-)
-else()
-    target_compile_options(GameEngineLauncher PRIVATE -Wall -Wextra -Wpedantic)
-endif()
-
-# Set output directory for launcher exe (same as GameEngine)
-set_target_properties(GameEngineLauncher PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Builds"
-)
-
-# Original GameEngine executable
 add_executable(GameEngine
+    Source/main.cpp
     ${ENGINE_SOURCES}
 )
 
@@ -151,7 +96,6 @@ target_include_directories(GameEngine PRIVATE
     ${imgui_color_text_edit_SOURCE_DIR}
     ${lua_SOURCE_DIR}/src
 )
-
 target_link_libraries(GameEngine PRIVATE raylib rlimgui imgui_color_text_edit nlohmann_json::nlohmann_json lua)
 
 if(MINGW)
@@ -161,7 +105,46 @@ endif()
 if(MSVC)
     target_compile_options(GameEngine PRIVATE /W4 /permissive-)
 else()
-    target_compile_options(GameEngine PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(GameEngine PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)
+endif()
+
+if(WIN32)
+    add_executable(GameEngineLauncher WIN32
+        Source/Launcher/main.cpp
+        Source/Launcher/LauncherApp.cpp
+        Source/Launcher/LauncherModel.cpp
+        Source/Launcher/LauncherPlatform.cpp
+        Source/Launcher/app.rc
+        Engine/Scene/Scene.cpp
+        Engine/Serialization/SceneSerializer.cpp
+        Engine/EditorUI/EditorPreferences.cpp
+        Engine/EditorUI/EditorTheme.cpp
+    )
+    target_include_directories(GameEngineLauncher PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${raylib_SOURCE_DIR}/src
+        ${rlimgui_SOURCE_DIR}
+        ${imgui_SOURCE_DIR}
+        ${nlohmann_json_SOURCE_DIR}/include
+    )
+    target_compile_definitions(GameEngineLauncher PRIVATE GAME_ENGINE_VERSION="${PROJECT_VERSION}")
+    target_link_libraries(GameEngineLauncher PRIVATE raylib rlimgui imgui nlohmann_json::nlohmann_json)
+    add_dependencies(GameEngineLauncher GameEngine)
+    target_sources(GameEngine PRIVATE Source/Launcher/app.rc)
+    if(MINGW)
+        target_link_options(GameEngineLauncher PRIVATE -static)
+    endif()
+    if(MSVC)
+        target_compile_options(GameEngineLauncher PRIVATE /W4 /permissive-)
+        target_link_options(GameEngineLauncher PRIVATE /ENTRY:mainCRTStartup)
+    else()
+        target_compile_options(GameEngineLauncher PRIVATE
+            $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)
+    endif()
+    set_target_properties(GameEngineLauncher PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Builds"
+    )
 endif()
 
 include(CTest)
@@ -180,6 +163,19 @@ if(BUILD_TESTING)
     )
     target_link_libraries(SceneSerializerTests PRIVATE lua)
     add_test(NAME SceneSerializerTests COMMAND SceneSerializerTests)
+
+    add_executable(LauncherModelTests
+        Tests/LauncherModelTests.cpp
+        Source/Launcher/LauncherModel.cpp
+        Engine/Scene/Scene.cpp
+        Engine/Serialization/SceneSerializer.cpp
+    )
+    target_include_directories(LauncherModelTests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${raylib_SOURCE_DIR}/src
+        ${nlohmann_json_SOURCE_DIR}/include
+    )
+    add_test(NAME LauncherModelTests COMMAND LauncherModelTests)
 
     add_executable(GizmoMathTests
         Tests/GizmoMathTests.cpp
