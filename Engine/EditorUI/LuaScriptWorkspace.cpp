@@ -4,8 +4,10 @@
 #include <iterator>
 #include <utility>
 
-#include <shellapi.h>
-
+// Use environment variables instead of SHGetKnownFolderPath to avoid
+// broken shellapi.h headers in the current MinGW installation.
+// APPDATA and LOCALAPPDATA point to the same locations as
+// FOLDERID_RoamingAppData and FOLDERID_LocalAppData.
 namespace Engine::EditorUI {
 
 // ------------------------------------------------------------
@@ -13,20 +15,16 @@ namespace Engine::EditorUI {
 // ------------------------------------------------------------
 
 std::filesystem::path LuaScriptWorkspace::GetUserScriptDirectory() {
-    // Try to get the per-roaming-app-data folder, fall back to local app data
-    // Format: {KnownFolder}\Custom3DGameEngine\Scripts
-    PCWSTR appDataPath = nullptr;
-    HRESULT hr = SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &appDataPath);
-    if (SUCCEEDED(hr) && appDataPath != nullptr) {
+    // Try roaming app data (%APPDATA%) first
+    const char* appDataPath = getenv("APPDATA");
+    if (appDataPath != nullptr) {
         std::filesystem::path result(appDataPath);
-        CoTaskMemFree(appDataPath);
         return result / "Custom3DGameEngine" / "Scripts";
     }
-    // Fall back to local app data
-    hr = SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &appDataPath);
-    if (SUCCEEDED(hr) && appDataPath != nullptr) {
-        std::filesystem::path result(appDataPath);
-        CoTaskMemFree(appDataPath);
+    // Fall back to local app data (%LOCALAPPDATA%)
+    const char* localAppDataPath = getenv("LOCALAPPDATA");
+    if (localAppDataPath != nullptr) {
+        std::filesystem::path result(localAppDataPath);
         return result / "Custom3DGameEngine" / "Scripts";
     }
     // Final fallback: user's documents
@@ -230,8 +228,7 @@ void LuaScriptWorkspace::Close(std::size_t index) {
 }
 
 LuaScriptDocument& LuaScriptWorkspace::AddDocument(
-    std::string title, std::filesystem::path path,
-    std::uint64_t objectId, std::string source) {
+    std::string title, std::filesystem::path path, std::uint64_t objectId, std::string source) {
     // AddDocument is the single allocation point for an editor-owned script document.
     auto document = std::make_unique<LuaScriptDocument>();
     document->title = std::move(title);

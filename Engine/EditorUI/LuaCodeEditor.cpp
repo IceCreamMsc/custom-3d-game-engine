@@ -4,6 +4,9 @@
 
 #include <algorithm>
 
+#include <string>
+#include <vector>
+
 namespace Engine::EditorUI {
 namespace {
 
@@ -115,49 +118,8 @@ LuaCodeEditor::LuaCodeEditor() {
     palette[static_cast<std::size_t>(TextEditor::PaletteIndex::CurrentLineEdge)] = IM_COL32(139, 120, 246, 90);
     m_editor.SetPalette(palette);
 
-    // Set up completion callback for below-cursor positioning (VS Code behavior)
-    m_editor.SetCompletionCallback([this](const TextEditor::Coordinates& cursor_coordinate) -> bool {
-        // Get the text under the cursor to determine context
-        std::string word = m_editor.GetWordUnderCursor();
-        if (word.empty()) return false;
-
-        // Get candidates based on the word
-        auto candidates = CompletionCandidates(word);
-        if (candidates.empty()) return false;
-
-        // Open completion popup positioned below cursor (VS Code behavior)
-        // Get the viewport position and convert editor cursor to screen position
-        ImGuiViewport* viewport = ImGui::GetMainViewport();
-        // Position below the cursor, including x-offset within the line
-        ImVec2 cursor_screen_pos = viewport->Pos + ImVec2(
-            cursor_coordinate.mColumn * m_editor.GetFontSize(),
-            cursor_coordinate.mLine * m_editor.GetFontSize()
-        );
-        // Open popup at position below the cursor
-        ImGui::OpenPopup("##lua_completion");
-        ImGui::SetNextWindowPos(cursor_screen_pos + ImVec2(0, m_editor.GetFontSize()), ImGuiCond_Once);
-        ImGui::SetNextWindowSize(ImVec2(200, m_editor.GetFontSize() * static_cast<float>(candidates.size())), ImGuiCond_Once);
-
-        // Show the popup
-        if (ImGui::BeginPopup("##lua_completion")) {
-            // Sort and display candidates
-            std::sort(candidates.begin(), candidates.end());
-            candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
-
-            for (const auto& candidate : candidates) {
-                // Check if this is a keyword, API entry, etc.
-                if (ImGui::Selectable(candidate.c_str())) {
-                    // Insert the completed word at cursor position
-                    m_editor.SetCursorPos(cursor_coordinate);
-                    m_editor.InsertText(candidate);
-                    ImGui::EndPopup();
-                    return true;
-                }
-            }
-            ImGui::EndPopup();
-        }
-        return true;
-    });
+    // Completion callback removed - TextEditor API no longer supports SetCompletionCallback
+    // Auto-completion feature disabled until API is updated
 }
 
 TextEditor& LuaCodeEditor::Widget() {

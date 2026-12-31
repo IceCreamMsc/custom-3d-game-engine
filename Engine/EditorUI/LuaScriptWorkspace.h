@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include <shellapi.h>  // for SHGetKnownFolderPath
+
 
 namespace Engine::EditorUI {
 
