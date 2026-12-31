@@ -128,6 +128,11 @@ else()
     target_compile_options(GameEngineLauncher PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+# Set output directory for launcher exe (same as GameEngine)
+set_target_properties(GameEngineLauncher PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Builds"
+)
+
 # Original GameEngine executable
 add_executable(GameEngine
     ${ENGINE_SOURCES}
