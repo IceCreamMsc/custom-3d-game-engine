@@ -5,9 +5,9 @@ param(
 
 # Set environment for MinGW
 $env:PATH = "C:\msys64\mingw64\bin;" + $env:PATH
-$env:CC = "/c/msys64/mingw64/bin/gcc.exe"
-$env:CXX = "/c/msys64/mingw64/bin/g++.exe"
-$env:CMAKE_MAKE_PROGRAM = "C:/msys64/mingw64/bin/ninja.exe"
+$env:CC = "gcc"
+$env:CXX = "g++"
+$env:CMAKE_MAKE_PROGRAM = "C:\msys64\mingw64/bin/ninja.exe"
 
 Write-Host "Configuring CMake with build dir: $BuildDir, generator: $Generator"
 Write-Host "PATH: $env:PATH"
