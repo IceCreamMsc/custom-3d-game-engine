@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include <shellapi.h>  // for SHGetKnownFolderPath
+
 namespace Engine::EditorUI {
 
 /// @brief One open Lua editor document.
@@ -32,6 +34,10 @@ struct LuaScriptDocument {
 /// to it after Close().
 class LuaScriptWorkspace {
 public:
+    /// @brief Returns the user's script directory path (e.g. %APPDATA%/Custom3DGameEngine/Scripts).
+    /// Scripts are saved here by default instead of the project's Scripts/ folder.
+    static std::filesystem::path GetUserScriptDirectory();
+
     /// @brief Opens a file-backed Lua document or activates an existing tab.
     LuaScriptDocument* OpenFile(const std::filesystem::path& path, std::string& error);
 

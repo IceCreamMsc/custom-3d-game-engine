@@ -4,7 +4,34 @@
 #include <iterator>
 #include <utility>
 
+#include <shellapi.h>
+
 namespace Engine::EditorUI {
+
+// ------------------------------------------------------------
+// User Script Directory
+// ------------------------------------------------------------
+
+std::filesystem::path LuaScriptWorkspace::GetUserScriptDirectory() {
+    // Try to get the per-roaming-app-data folder, fall back to local app data
+    // Format: {KnownFolder}\Custom3DGameEngine\Scripts
+    PCWSTR appDataPath = nullptr;
+    HRESULT hr = SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &appDataPath);
+    if (SUCCEEDED(hr) && appDataPath != nullptr) {
+        std::filesystem::path result(appDataPath);
+        CoTaskMemFree(appDataPath);
+        return result / "Custom3DGameEngine" / "Scripts";
+    }
+    // Fall back to local app data
+    hr = SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &appDataPath);
+    if (SUCCEEDED(hr) && appDataPath != nullptr) {
+        std::filesystem::path result(appDataPath);
+        CoTaskMemFree(appDataPath);
+        return result / "Custom3DGameEngine" / "Scripts";
+    }
+    // Final fallback: user's documents
+    return std::filesystem::path("Documents") / "Custom3DGameEngine" / "Scripts";
+}
 
 // Dirty state compares the live TextEditor text with the last saved baseline.
 bool LuaScriptDocument::IsDirty() const {
@@ -84,10 +111,6 @@ bool LuaScriptWorkspace::SaveActive(std::string& error) {
         error = "There is no active Lua script.";
         return false;
     }
-    if (document->filePath.empty()) {
-        error = "This scene script has no file path. Use Save As to create a Lua asset.";
-        return false;
-    }
     return SaveDocument(*document, error);
 }
 
@@ -124,8 +147,18 @@ bool LuaScriptWorkspace::Reload(LuaScriptDocument& document, std::string& error)
 bool LuaScriptWorkspace::SaveDocument(
     LuaScriptDocument& document, std::string& error) {
     if (document.filePath.empty()) {
-        error = "This scene script has no file path. Use Save As to create a Lua asset.";
-        return false;
+        // Save to user's script directory by default
+        std::filesystem::path userDir = GetUserScriptDirectory();
+        std::filesystem::path defaultPath = userDir / (document.title + ".lua");
+        // Ensure the directory exists
+        std::error_code mkdirError;
+        std::filesystem::create_directories(userDir, mkdirError);
+        const std::string source = document.editor->Widget().GetText();
+        if (!WriteFile(defaultPath, source, error)) return false;
+        document.filePath = defaultPath;
+        document.title = defaultPath.filename().string();
+        document.savedText = source;
+        return true;
     }
     const std::string source = document.editor->Widget().GetText();
     if (!WriteFile(document.filePath, source, error)) return false;
