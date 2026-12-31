@@ -66,6 +66,14 @@ private:
     static int SetRotation(lua_State* state);
     static int GetScale(lua_State* state);
     static int SetScale(lua_State* state);
+    static int GetFOV(lua_State* state);
+    static int SetFOV(lua_State* state);
+    static int GetNearClip(lua_State* state);
+    static int SetNearClip(lua_State* state);
+    static int GetFarClip(lua_State* state);
+    static int SetFarClip(lua_State* state);
+    static int IsPrimary(lua_State* state);
+    static int SetPrimary(lua_State* state);
     static int IsKeyDown(lua_State* state);
     static int WasKeyPressed(lua_State* state);
     static int WasKeyReleased(lua_State* state);

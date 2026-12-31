@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Engine/EditorUI/EditorTheme.h"
+#include "imgui.h"
 
 #include <unordered_map>
 #include <string>
@@ -9,6 +10,16 @@
 #include <vector>
 
 namespace Engine::EditorUI {
+
+/// @brief Category of icon assets.
+enum class IconCategory {
+    Toolbar,
+    Objects,
+    Components,
+    ContentBrowser,
+    General,
+    Count
+};
 
 /// @brief Metadata for a registered icon.
 struct IconMetadata {
@@ -30,16 +41,6 @@ struct IconMetadata {
     bool tintable = false;
     /// @brief Whether this icon is theme-aware.
     bool themeAware = false;
-};
-
-/// @brief Category of icon assets.
-enum class IconCategory {
-    Toolbar,
-    Objects,
-    Components,
-    ContentBrowser,
-    General,
-    Count
 };
 
 /// @brief Semantic icon name within a category.
@@ -71,6 +72,19 @@ enum class IconName {
     GeneralSearch, GeneralFilter, GeneralSortAsc, GeneralSortDesc,
     GeneralRefresh, GeneralSettings, GeneralAbout, GeneralHelp, GeneralClose,
     GeneralMinimize, GeneralMaximize, GeneralRestore, GeneralDisconnect
+};
+
+// The legacy icon enum used the same names as IconName. Keep the old name
+// working for callers that still refer to Engine::EditorUI::Icon.
+using Icon = IconName;
+
+/// @brief Represents a loaded icon with its texture and metadata.
+struct IconEntry {
+    std::string name;
+    IconCategory category;
+    ImTextureID textureId{ nullptr };
+    ImVec2 size{ 0.0f, 0.0f };
+    bool loaded = false;
 };
 
 /// @brief Registry entry linking an IconName to its metadata.
@@ -175,10 +189,80 @@ public:
     /// @brief Get the singleton registry instance.
     static IconRegistry& getRegistry();
 
+    auto begin() const { return m_registry.begin(); }
+    auto end() const { return m_registry.end(); }
+
 private:
     std::unordered_map<IconName, IconMetadata> m_registry;
     static IconRegistry s_instance;
     IconMetadata m_nullEntry{ "", IconCategory::General, "", "", "", {16.f, 16.f}, "", false, false };
+};
+
+/// @brief Central icon manager for loading, caching, and providing icons.
+/// Compatible with raylib + rlImGui + ImGui workflow.
+class IconManager {
+public:
+    IconManager();
+    ~IconManager();
+
+    /// @brief Get the singleton instance.
+    static IconManager& GetInstance();
+
+    /// @brief Initialize the icon manager (load fonts, prepare paths).
+    void Initialize();
+
+    /// @brief Shutdown and unload all textures.
+    void Shutdown();
+
+    /// @brief Load an icon by name and category. Returns true if successful.
+    bool LoadIcon(IconName name, IconCategory category);
+
+    /// @brief Load an icon directly from a file path.
+    bool loadFromPath(const std::string& filepath);
+
+    /// @brief Get a loaded icon entry.
+    const IconEntry& GetIcon(IconName name, IconCategory category) const;
+
+    /// @brief Check if an icon is loaded.
+    bool IsIconLoaded(IconName name, IconCategory category) const;
+
+    /// @brief Render an icon at the given position with the given size.
+    void DrawIcon(IconName name, IconCategory category, ImVec2 position, ImVec2 size,
+        ImU32 tint = IM_COL32_WHITE, ImGuiButtonFlags flags = 0);
+
+    /// @brief Render an icon as an ImGui button.
+    bool DrawIconButton(IconName name, IconCategory category, ImVec2 size,
+        ImGuiButtonFlags flags = 0);
+
+    /// @brief Render an icon inline with text.
+    void DrawIconWithLabel(IconName name, IconCategory category, const char* label,
+        ImVec2 iconSize = ImVec2(16.0f, 16.0f), bool selected = false);
+
+    /// @brief Render an icon tree node with an icon in front of the label.
+    bool IconTreeNode(const char* id, ImGuiTreeNodeFlags flags, IconName icon,
+        const char* label);
+
+    /// @brief Render a compact icon button matching SmallButton height.
+    bool IconSmallButton(IconName name, IconCategory category);
+
+    /// @brief Get the file path for an icon (for debugging / manual loading).
+    std::string GetIconPath(IconName name, IconCategory category) const;
+
+    /// @brief Get all icon names in a category.
+    std::vector<IconName> GetIconNames(IconCategory category) const;
+
+private:
+    IconManager(const IconManager&) = delete;
+    IconManager& operator=(const IconManager&) = delete;
+
+    /// @brief Map of loaded icons: key = icon name.
+    std::unordered_map<std::string, IconEntry> m_icons;
+
+    /// @brief Base path for icon assets.
+    std::string m_basePath;
+
+    /// @brief Default placeholder icon (missing icon).
+    IconEntry m_placeholder;
 };
 
 // Backward compatibility: map old Icon enum to new IconName

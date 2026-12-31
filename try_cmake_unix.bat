@@ -1,5 +1,5 @@
 @echo off
-set "CMAKE=C:\msys64\mingw64\bin\cmake.exe"
-set "BUILD_DIR=C:\Users\p4884\AppData\Local\Temp\dsh-VAmogk\build"
+set "PATH=C:\msys64\mingw64\bin;C:\msys64\usr\bin;%PATH%"
+set "BUILD_DIR=C:\Users\p4884\AppData\Local\Temp\dsh-VAmogk\cmake_unix"
 mkdir "%BUILD_DIR%"
-"%CMAKE%" -B "%BUILD_DIR%" -G "Unix Makefiles" -DCMAKE_C_COMPILER=/c/msys64/mingw64/bin/gcc -DCMAKE_CXX_COMPILER=/c/msys64/mingw64/bin/g++
+cmake -B "%BUILD_DIR%" -G "Unix Makefiles" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++

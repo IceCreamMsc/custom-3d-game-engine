@@ -57,6 +57,20 @@ bool ReadFiniteNumber(lua_State* state, int index, float& value) {
     return std::isfinite(value);
 }
 
+void PushFloat(lua_State* state, float value) {
+    lua_pushnumber(state, value);
+}
+
+void PushBool(lua_State* state, bool value) {
+    lua_pushboolean(state, value ? 1 : 0);
+}
+
+bool ReadBool(lua_State* state, int index, bool& value) {
+    if (!lua_isboolean(state, index)) return false;
+    value = lua_toboolean(state, index) != 0;
+    return true;
+}
+
 void RemoveGlobal(lua_State* state, const char* name) {
     lua_pushnil(state);
     lua_setglobal(state, name);

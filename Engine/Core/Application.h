@@ -3,11 +3,14 @@
 #include "Engine/Scene/Scene.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 
 struct ImFont;
 
 namespace Engine {
+
+class ScriptRuntime;
 
 /// @brief Owns the top-level application window and editor frame loop.
 ///
@@ -33,25 +36,7 @@ public:
 
 private:
     // Frame state initialization
-    void InitializeFrameState();
-
-    // Play mode management
-    bool EnterPlayModeInternal();
-    void ExitPlayModeInternal();
-
-    // UI rendering
-    void RenderMenuBar();
-    void RenderPopups();
-    void RenderWorkspaceHeader();
-    void RenderToolbar();
-    void RenderCenterWorkspace();
-    void RenderRightColumn();
-    void RenderBottomPanel();
-
-    // Scene/serialization helpers
-    void SaveSceneInternal(const std::string& path);
-    void OpenSceneInternal(const std::string& path);
-    void CreateNewSceneInternal();
+    Camera3D InitializeFrameState();
 
     Scene m_scene;
     std::uint64_t m_selectedObjectId = 0;

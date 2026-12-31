@@ -152,12 +152,15 @@ bool ReadComponents(const Json& value, GameObject& object) {
     if (value.contains("health")) {
         const Json& healthComponent = value["health"];
         if (!healthComponent.is_object()) return false;
-        if (!ReadBool(healthComponent, "enabled", object.health.enabled) ||
-            !ReadFloat(healthComponent, "health", object.health.health)) return false;
-        object.hasHealth = true;
+        bool healthEnabled = false;
+        float healthValue = 100.0f;
+        if (!ReadBool(healthComponent, "enabled", healthEnabled) ||
+            !ReadFloat(healthComponent, "health", healthValue)) return false;
+        object.hasHealth = healthEnabled;
+        object.script.health = healthValue;
     } else {
         object.hasHealth = false;
-        object.health = {true, 100.0f};
+        object.script.health = 100.0f;
     }
     // Read basic properties
     object.active = value.value("active", object.active);
@@ -264,15 +267,10 @@ bool SceneSerializer::Save(const Scene& scene, const std::filesystem::path& path
                 };
             }
             // Health component (stored within ScriptComponent)
-            Json healthJson;
-            if (object.hasHealth) {
-                healthJson = {
-                    {"enabled", object.health.enabled},
-                    {"health", object.health.health}
-                };
-            } else {
-                healthJson = {{"enabled", true}, {"health", 100.0f}};
-            }
+            Json healthJson = {
+                {"enabled", object.hasHealth},
+                {"health", object.hasHealth ? object.script.health : 100.0f}
+            };
             document["objects"].push_back({
                 {"id", object.id},
                 {"name", object.name},

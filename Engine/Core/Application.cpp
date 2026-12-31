@@ -68,37 +68,37 @@ struct IconSlot {
 };
 
 // Global array of old icon slots - preserved for backward compatibility.
-extern std::vector<IconSlot> g_icons;
+std::vector<IconSlot> g_icons;
 
 // Icon manager for the new UE5-styled editor UI.
 // All new code should use Engine::EditorUI::IconManager::GetInstance() instead.
 extern Engine::EditorUI::IconManager& GetIconManager();
 
 // Convenience: map an old Icon enum to the new IconManager system.
-inline Engine::EditorUI::IconManager::IconName OldIconToNew(Icon icon) {
+inline Engine::EditorUI::IconName OldIconToNew(Icon icon) {
     switch (static_cast<int>(icon)) {
-    case 0: return Engine::EditorUI::IconManager::IconName::ToolbarRefresh;
-    case 1: return Engine::EditorUI::IconManager::IconName::ObjectFolder;
-    case 2: return Engine::EditorUI::IconManager::IconName::ContentFolder;
-    case 3: return Engine::EditorUI::IconManager::IconName::ContentLuaScript;
-    case 4: return Engine::EditorUI::IconManager::IconName::ContentImage;
-    case 5: return Engine::EditorUI::IconManager::IconName::ContentDocument;
-    case 6: return Engine::EditorUI::IconManager::IconName::ContentFile;
-    case 7: return Engine::EditorUI::IconManager::IconName::ToolbarSearch;
-    case 8: return Engine::EditorUI::IconManager::IconName::ObjectEmpty;
-    case 9: return Engine::EditorUI::IconManager::IconName::ObjectCube;
-    case 10: return Engine::EditorUI::IconManager::IconName::ObjectSphere;
-    case 11: return Engine::EditorUI::IconManager::IconName::ObjectPlane;
-    default: return Engine::EditorUI::IconManager::IconName::ToolbarRefresh;
+    case 0: return Engine::EditorUI::IconName::ToolbarRefresh;
+    case 1: return Engine::EditorUI::IconName::ContentFolder;
+    case 2: return Engine::EditorUI::IconName::ContentScene;
+    case 3: return Engine::EditorUI::IconName::ContentLuaScript;
+    case 4: return Engine::EditorUI::IconName::ContentImage;
+    case 5: return Engine::EditorUI::IconName::ContentFile;
+    case 6: return Engine::EditorUI::IconName::ContentFile;
+    case 7: return Engine::EditorUI::IconName::ToolbarSearch;
+    case 8: return Engine::EditorUI::IconName::ObjectEmpty;
+    case 9: return Engine::EditorUI::IconName::ObjectCube;
+    case 10: return Engine::EditorUI::IconName::ObjectSphere;
+    case 11: return Engine::EditorUI::IconName::ObjectPlane;
+    default: return Engine::EditorUI::IconName::ToolbarRefresh;
     }
 }
 
 /// @brief Get file path for an old Icon (for debugging / manual loading).
 /// @deprecated Use IconManager::GetIconPath() instead.
 inline std::string IconPath(Icon icon) {
-    Engine::EditorUI::IconManager::IconName newIcon = OldIconToNew(icon);
+    Engine::EditorUI::IconName newIcon = OldIconToNew(icon);
     return Engine::EditorUI::IconManager::GetInstance().GetIconPath(newIcon,
-        Engine::EditorUI::IconManager::IconCategory::Toolbar);
+        Engine::EditorUI::IconCategory::Toolbar);
 }
 
 /// @brief Draw an old Icon at a position (deprecated, use IconManager instead).
@@ -106,13 +106,13 @@ inline std::string IconPath(Icon icon) {
 inline void DrawIconAt(Icon icon, ImVec2 min, float size, ImU32 tint = IM_COL32_WHITE) {
     Engine::EditorUI::IconManager& mgr = Engine::EditorUI::IconManager::GetInstance();
     auto newIcon = OldIconToNew(icon);
-    auto category = Engine::EditorUI::IconManager::IconCategory::Toolbar;
+    auto category = Engine::EditorUI::IconCategory::Toolbar;
 
     int idx = static_cast<int>(icon);
-    if (idx >= 0 && idx <= 8) category = Engine::EditorUI::IconManager::IconCategory::Toolbar;
-    else if (idx >= 9 && idx <= 11) category = Engine::EditorUI::IconManager::IconCategory::Objects;
+    if (idx >= 0 && idx <= 8) category = Engine::EditorUI::IconCategory::Toolbar;
+    else if (idx >= 9 && idx <= 11) category = Engine::EditorUI::IconCategory::Objects;
 
-    const IconEntry& entry = mgr.GetIcon(newIcon, category);
+    const Engine::EditorUI::IconEntry& entry = mgr.GetIcon(newIcon, category);
     if (entry.loaded && entry.textureId) {
         ImDrawList* drawList = ImGui::GetWindowDrawList();
         drawList->AddImage(entry.textureId, min, ImVec2(min.x + size, min.y + size),
@@ -145,9 +145,9 @@ bool IconTreeNode(const char* id, ImGuiTreeNodeFlags flags, Icon icon, const cha
     // Try new IconManager first
     Engine::EditorUI::IconManager& mgr = Engine::EditorUI::IconManager::GetInstance();
     auto newIcon = OldIconToNew(icon);
-    auto category = Engine::EditorUI::IconManager::IconCategory::Objects;
+    auto category = Engine::EditorUI::IconCategory::Objects;
 
-    const IconEntry& entry = mgr.GetIcon(newIcon, category);
+    const Engine::EditorUI::IconEntry& entry = mgr.GetIcon(newIcon, category);
     if (entry.loaded && entry.textureId) {
         ImVec2 iconPos(iconX, start.y + (rowHeight - iconSize) * 0.5f);
         ImDrawList* drawList = ImGui::GetWindowDrawList();
@@ -174,11 +174,11 @@ bool IconTreeNode(const char* id, ImGuiTreeNodeFlags flags, Icon icon, const cha
 bool IconSmallButton(Icon icon) {
     Engine::EditorUI::IconManager& mgr = Engine::EditorUI::IconManager::GetInstance();
     auto newIcon = OldIconToNew(icon);
-    auto category = Engine::EditorUI::IconManager::IconCategory::Toolbar;
+    auto category = Engine::EditorUI::IconCategory::Toolbar;
 
     int idx = static_cast<int>(icon);
-    if (idx >= 0 && idx <= 8) category = Engine::EditorUI::IconManager::IconCategory::Toolbar;
-    else if (idx >= 9 && idx <= 11) category = Engine::EditorUI::IconManager::IconCategory::Objects;
+    if (idx >= 0 && idx <= 8) category = Engine::EditorUI::IconCategory::Toolbar;
+    else if (idx >= 9 && idx <= 11) category = Engine::EditorUI::IconCategory::Objects;
 
     return mgr.IconSmallButton(newIcon, category);
 }
@@ -913,6 +913,8 @@ void DrawSceneObject(const GameObject& object, bool selected, bool wireframe) {
 
 }
 
+void LoadIcons();
+
 Application::Application() {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
     InitWindow(1280, 720, "GameEngine Editor");
@@ -1021,12 +1023,12 @@ void LoadIcons() {
     for (int i = 0; i < static_cast<int>(Icon::Count); ++i) {
         auto newName = OldIconToNew(static_cast<Icon>(i));
         Engine::EditorUI::IconManager::GetInstance().LoadIcon(newName,
-            Engine::EditorUI::IconManager::IconCategory::Toolbar);
+            Engine::EditorUI::IconCategory::Toolbar);
     }
 }
 
 void Application::Run() {
-    InitializeFrameState();
+    Camera3D camera = InitializeFrameState();
 
     RenderTexture2D viewportTexture = LoadRenderTexture(1280, 720);
     bool wireframe = false;
@@ -1110,6 +1112,39 @@ void Application::Run() {
     char logSearch[128] = {};
     std::vector<std::string> editorLogs{"Editor session started."};
     if (!preferencesLoaded) editorLogs.push_back(status);
+    const auto enterPlayMode = [&]() {
+        if (isPlaying) return;
+        editSceneBackup = m_scene;
+        editSceneWasDirty = sceneDirty;
+        scriptRuntime = std::make_unique<ScriptRuntime>(
+            m_scene, IsScriptKeyDown, WasScriptKeyPressed, WasScriptKeyReleased,
+            [&editorLogs](const std::string& message) {
+                editorLogs.push_back("[Lua] " + message);
+                if (editorLogs.size() > 500) editorLogs.erase(editorLogs.begin());
+            });
+        std::string error;
+        if (!scriptRuntime->Start(error)) {
+            scriptRuntime.reset();
+            m_scene = std::move(editSceneBackup);
+            status = "Script start failed: " + error;
+            editorLogs.push_back(status);
+            return;
+        }
+        isPlaying = true;
+        isPaused = false;
+        sceneDirty = editSceneWasDirty;
+        status = "Play mode started";
+    };
+    const auto exitPlayMode = [&]() {
+        if (!isPlaying) return;
+        if (scriptRuntime) scriptRuntime->Stop();
+        scriptRuntime.reset();
+        m_scene = std::move(editSceneBackup);
+        isPlaying = false;
+        isPaused = false;
+        sceneDirty = editSceneWasDirty;
+        status = "Play mode stopped; editor scene restored";
+    };
     std::string lastLoggedStatus = status;
     EditorUI::ApplyTheme(themeSettings);
     EditorUI::EditorPreferences lastSavedPreferences = editorPreferences;
@@ -1786,7 +1821,7 @@ void Application::Run() {
         if (!isPlaying) {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.13f, 0.35f, 0.23f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.18f, 0.46f, 0.30f, 1.0f));
-            if (ImGui::Button("Play", ImVec2(62, 0))) EnterPlayModeInternal();
+            if (ImGui::Button("Play", ImVec2(62, 0))) enterPlayMode();
             ImGui::PopStyleColor(2);
         } else {
             if (ImGui::Button(isPaused ? "Resume" : "Pause", ImVec2(70, 0))) {
@@ -1794,7 +1829,7 @@ void Application::Run() {
                 status = isPaused ? "Play mode paused" : "Play mode resumed";
             }
             ImGui::SameLine();
-            if (ImGui::Button("Stop", ImVec2(62, 0))) ExitPlayModeInternal();
+            if (ImGui::Button("Stop", ImVec2(62, 0))) exitPlayMode();
         }
         ImGui::BeginDisabled(!isPlaying);
         if (isPlaying) {
@@ -1906,7 +1941,7 @@ void Application::Run() {
                         luaEditorFontSize / 15.0f * 100.0f)));
                 ImGui::Separator();
                 if (m_codeFont != nullptr) {
-                    ImGui::PushFont(m_codeFont, luaEditorFontSize);
+                    ImGui::PushFont(m_codeFont);
                 }
                 {
                     TextEditor& autoWidget = document->editor->Widget();
@@ -3285,7 +3320,7 @@ void Application::Run() {
         ImGui::SameLine(0.0f, 2.0f);
         if (ImGui::SmallButton("+ Lua Script")) createLuaScript(0, {});
         ImGui::SameLine(0.0f, 2.0f);
-        if (IconSmallButton("##RefreshBrowser")) refreshBrowser = true;
+        if (IconSmallButton("##RefreshBrowser", Icon::Refresh)) refreshBrowser = true;
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Refresh");
         ImGui::SameLine();
         if (ImGui::SmallButton("+ Folder")) {
@@ -3738,7 +3773,7 @@ void Application::Run() {
     UnloadRenderTexture(viewportTexture);
 }
 
-void Application::InitializeFrameState() {
+Camera3D Application::InitializeFrameState() {
     Camera3D camera{};
     // Use primary camera from scene if available, otherwise use editor default
     Vector3 primaryPosition = {8.0f, 6.0f, 8.0f};
@@ -3761,186 +3796,6 @@ void Application::InitializeFrameState() {
     camera.up = {0.0f, 1.0f, 0.0f};
     camera.fovy = primaryFov;
     camera.projection = CAMERA_PERSPECTIVE;
+    return camera;
 }
-
-bool Application::EnterPlayModeInternal() {
-    editSceneBackup = m_scene;
-    editSceneWasDirty = sceneDirty;
-    scriptRuntime = std::make_unique<ScriptRuntime>(
-        m_scene, IsScriptKeyDown, WasScriptKeyDown, WasScriptKeyPressed, WasScriptKeyReleased,
-        [&editorLogs](const std::string& message) {
-            editorLogs.push_back("[Lua] " + message);
-            if (editorLogs.size() > 500) editorLogs.erase(editorLogs.begin());
-        });
-    std::string error;
-    if (!scriptRuntime->Start(error)) {
-        scriptRuntime.reset();
-        m_scene = std::move(editSceneBackup);
-        status = "Script start failed: " + error;
-        return false;
-    }
-    isPlaying = true;
-    isPaused = false;
-    sceneDirty = editSceneWasDirty;
-    status = "Play mode started";
-    return true;
-}
-
-void Application::ExitPlayModeInternal() {
-    if (!isPlaying) return;
-    if (scriptRuntime) scriptRuntime->Stop();
-    scriptRuntime.reset();
-    m_scene = std::move(editSceneBackup);
-    isPlaying = false;
-    isPaused = false;
-    sceneDirty = editSceneWasDirty;
-    status = "Play mode stopped; editor scene restored";
-}
-
-void Application::RenderMenuBar() {
-    if (!ImGui::BeginMainMenuBar()) return;
-    if (ImGui::BeginMenu("File")) {
-        if (ImGui::MenuItem("New Scene", "Ctrl+N")) {
-            pendingAction = PendingAction::NewScene;
-        }
-        if (ImGui::MenuItem("Open Scene...", "Ctrl+O")) {
-            pendingAction = PendingAction::OpenScene;
-        }
-        if (ImGui::MenuItem("Save Scene", "Ctrl+S")) {
-            if (!m_sceneFilePath.empty()) {
-                saveScene(m_sceneFilePath);
-            } else {
-                pendingScenePath = m_sceneFilePath;
-                pendingAction = PendingAction::OpenScene;
-            }
-        }
-        if (ImGui::MenuItem("Save Scene As...")) {
-            pendingScenePath = m_sceneFilePath;
-            pendingAction = PendingAction::OpenScene;
-        }
-        if (ImGui::MenuItem("Exit")) {
-            exitRequested = true;
-        }
-        ImGui::EndMenu();
-    }
-    if (ImGui::BeginMenu("Edit")) {
-        if (ImGui::MenuItem("Undo", "Ctrl+Z")) {
-            // TODO: implement undo
-        }
-        if (ImGui::MenuItem("Redo", "Ctrl+Y")) {
-            // TODO: implement redo
-        }
-        ImGui::EndMenu();
-    }
-    if (ImGui::BeginMenu("Tools")) {
-        if (ImGui::MenuItem("Lua Script Editor", NULL, &scriptEditorOpen)) {
-            // toggle
-        }
-        ImGui::EndMenu();
-    }
-    if (ImGui::BeginMenu("Window")) {
-        if (ImGui::MenuItem("Outliner", NULL, &showOutliner)) {}
-        if (ImGui::MenuItem("Inspector", NULL, &showInspector)) {}
-        if (ImGui::MenuItem("Bottom Panel", NULL, &showBottomPanel)) {}
-        ImGui::EndMenu();
-    }
-    ImGui::EndMainMenuBar();
-}
-
-void Application::RenderPopups() {
-    // TODO: implement popups (object context, rename, etc.)
-    if (openObjectContext) {
-        ImGui::OpenPopup("Object Context");
-        if (ImGui::BeginPopup("Object Context")) {
-            if (ImGui::Selectable("Rename")) {
-                pendingRenameObjectId = contextObjectId;
-                pendingRenameObjectName[0] = '\0';
-            }
-            if (ImGui::Selectable("Duplicate")) {
-                // TODO: implement duplicate
-            }
-            if (ImGui::Selectable("Delete")) {
-                // TODO: implement delete
-            }
-            ImGui::EndPopup();
-        }
-    }
-}
-
-void Application::RenderWorkspaceHeader() {
-    ImGui::TextUnformatted("Engine Editor");
-    ImGui::SameLine();
-    if (ImGui::Button("Play##toolbar")) {
-        EnterPlayModeInternal();
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Stop##toolbar") && isPlaying) {
-        ExitPlayModeInternal();
-    }
-}
-
-void Application::RenderToolbar() {
-    ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginToolBar()) {
-        // Toolbar icons would go here
-        // Using placeholder text for now
-        if (ImGui::ToolButton("Save", IconName::ToolbarSave)) {
-            if (!m_sceneFilePath.empty()) {
-                saveScene(m_sceneFilePath);
-            }
-        }
-        ImGui::SameLine();
-        if (ImGui::ToolButton("Undo", IconName::ToolbarUndo)) {
-            // TODO: implement undo
-        }
-        ImGui::SameLine();
-        if (ImGui::ToolButton("Redo", IconName::ToolbarRedo)) {
-            // TODO: implement redo
-        }
-        ImGui::SameLine();
-        if (ImGui::ToolButton("Play", IconName::ToolbarPlay)) {
-            EnterPlayModeInternal();
-        }
-        ImGui::SameLine();
-        if (ImGui::ToolButton("Stop", IconName::ToolbarStop) && isPlaying) {
-            ExitPlayModeInternal();
-        }
-        ImGui::EndToolBar();
-    }
-}
-
-void Application::RenderCenterWorkspace() {
-    ImGui::Text("Center Workspace");
-    // Scene view or Lua script editor based on tab
-    if (centerWorkspaceTab == 0) {
-        // Scene view - placeholder
-        ImGui::Text("Scene View");
-    } else if (centerWorkspaceTab == 1) {
-        // Lua script editor
-        ImGui::Text("Lua Script Editor");
-    }
-}
-
-void Application::RenderRightColumn() {
-    ImGui::Text("Right Column");
-    // Outliner or inspector based on settings
-    if (showOutliner) {
-        ImGui::Text("Outliner");
-    }
-    if (showInspector) {
-        ImGui::SameLine();
-        ImGui::Text("Inspector");
-    }
-}
-
-void Application::RenderBottomPanel() {
-    ImGui::Text("Bottom Panel");
-    // Asset browser, logs, or other panel
-    if (showBottomPanel) {
-        ImGui::Text("Assets / Logs");
-    }
-}
-
-void Application::DrawFrame() {}
-
 }

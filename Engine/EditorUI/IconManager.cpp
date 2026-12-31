@@ -431,7 +431,7 @@ void IconManager::Shutdown() {
 
 bool IconManager::LoadIcon(IconName name, IconCategory category) {
     // First check the registry for metadata
-    const IconMetadata* meta = IconRegistry::find(name);
+    const IconMetadata* meta = IconRegistry::getRegistry().find(name);
     if (!meta) {
         // Icon not in registry — try legacy path construction
         std::string filepath = GetIconPath(name, category);
@@ -478,7 +478,6 @@ bool IconManager::LoadIcon(IconName name, IconCategory category) {
     }
 
     // Fallback: create a minimal placeholder texture
-    unsigned char placeholderData[16 * 16 * 4] = { 0 };
     // Color by category
     ImVec4 col = ImVec4(0.5f, 0.5f, 0.5f, 1.0f); // gray placeholder
     switch (static_cast<int>(category)) {
@@ -488,14 +487,15 @@ bool IconManager::LoadIcon(IconName name, IconCategory category) {
     case static_cast<int>(IconCategory::ContentBrowser): col = { 0.16f, 0.16f, 0.16f, 1.0f }; break;
     case static_cast<int>(IconCategory::General): col = { 0.18f, 0.18f, 0.18f, 1.0f }; break;
     }
-    for (int i = 0; i < 16 * 16; ++i) {
-        placeholderData[i * 4 + 0] = static_cast<unsigned char>(col.x * 255);
-        placeholderData[i * 4 + 1] = static_cast<unsigned char>(col.y * 255);
-        placeholderData[i * 4 + 2] = static_cast<unsigned char>(col.z * 255);
-        placeholderData[i * 4 + 3] = 255;
-    }
-
-    Texture2D tex = LoadTextureFromMem((void*)placeholderData, 16, 16, 4);
+    Color placeholderColor{
+        static_cast<unsigned char>(col.x * 255.0f),
+        static_cast<unsigned char>(col.y * 255.0f),
+        static_cast<unsigned char>(col.z * 255.0f),
+        255
+    };
+    Image placeholderImage = GenImageColor(16, 16, placeholderColor);
+    Texture2D tex = LoadTextureFromImage(placeholderImage);
+    UnloadImage(placeholderImage);
     if (tex.id != 0) {
         SetTextureFilter(tex, TEXTURE_FILTER_BILINEAR);
 
@@ -567,7 +567,7 @@ bool IconManager::IsIconLoaded(IconName name, IconCategory category) const {
 void IconManager::DrawIcon(IconName name, IconCategory category, ImVec2 position, ImVec2 size,
     ImU32 tint, ImGuiButtonFlags flags) {
     // Use registry to get display name and metadata
-    const IconMetadata& meta = (*IconRegistry::getRegistry())[name];
+    const IconMetadata& meta = IconRegistry::getRegistry()[name];
 
     // If icon is not loaded, try to load it
     if (!IsIconLoaded(name, category)) {
@@ -579,7 +579,8 @@ void IconManager::DrawIcon(IconName name, IconCategory category, ImVec2 position
         // Render placeholder
         ImGui::SetCursorPos(position);
         // Draw gray placeholder rectangle
-        ImGui::GetWindowDrawList()->AddRectFilled(position, position + size, tint);
+        ImGui::GetWindowDrawList()->AddRectFilled(position,
+            ImVec2(position.x + size.x, position.y + size.y), tint);
         // Could also display text label
         ImGui::GetWindowDrawList()->AddText(position, tint, meta.displayName.c_str());
         return;
@@ -587,13 +588,14 @@ void IconManager::DrawIcon(IconName name, IconCategory category, ImVec2 position
 
     // Render the actual texture
     ImGui::SetCursorPos(position);
-    ImGui::Image(entry.textureId, size, ImVec2(0, 0), ImVec2(1, 1), tint);
+    ImGui::Image(entry.textureId, size, ImVec2(0, 0), ImVec2(1, 1),
+        ImGui::ColorConvertU32ToFloat4(tint));
 }
 
 bool IconManager::DrawIconButton(IconName name, IconCategory category, ImVec2 size,
     ImGuiButtonFlags flags) {
     // Use registry to get display name
-    const IconMetadata& meta = (*IconRegistry::getRegistry())[name];
+    const IconMetadata& meta = IconRegistry::getRegistry()[name];
 
     // If icon is not loaded, try to load it
     if (!IsIconLoaded(name, category)) {
@@ -614,7 +616,8 @@ bool IconManager::DrawIconButton(IconName name, IconCategory category, ImVec2 si
 
     // Render the actual texture as a button
     ImGui::PushID(static_cast<int>(name));
-    bool clicked = ImGui::ImageButton("", entry.textureId, size, ImVec2(0, 0), ImVec2(1, 1), tint, flags);
+    bool clicked = ImGui::ImageButton("", entry.textureId, size, ImVec2(0, 0), ImVec2(1, 1),
+        ImVec4(0.0f, 0.0f, 0.0f, 0.0f), ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
     ImGui::PopID();
     if (clicked && ImGui::IsItemHovered()) {
         ImGui::SetTooltip("%s", meta.displayName.c_str());
@@ -625,7 +628,7 @@ bool IconManager::DrawIconButton(IconName name, IconCategory category, ImVec2 si
 void IconManager::DrawIconWithLabel(IconName name, IconCategory category, const char* label,
     ImVec2 iconSize, bool selected) {
     // Use registry to get display name and metadata
-    const IconMetadata& meta = (*IconRegistry::getRegistry())[name];
+    const IconMetadata& meta = IconRegistry::getRegistry()[name];
 
     // If icon is not loaded, try to load it
     if (!IsIconLoaded(name, category)) {
@@ -647,18 +650,18 @@ void IconManager::DrawIconWithLabel(IconName name, IconCategory category, const 
     ImGui::SetCursorPosX(ImGui::GetCursorPosX());
     if (!entry.loaded || !entry.textureId) {
         // Draw placeholder
-        ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetCursorScreenPos(), 
-            ImGui::GetCursorScreenPos() + finalSize, selected ? IM_COL32_GOLD : IM_COL32_DARK_GRAY);
-        ImGui::SetCursorPos(ImGui::GetCursorScreenPos() + ImVec2(2, 2));
+        const ImVec2 cursorScreen = ImGui::GetCursorScreenPos();
+        ImGui::GetWindowDrawList()->AddRectFilled(cursorScreen,
+            ImVec2(cursorScreen.x + finalSize.x, cursorScreen.y + finalSize.y),
+            selected ? IM_COL32(255, 215, 0, 255) : IM_COL32(82, 82, 82, 255));
     } else {
-        ImGui::Image(entry.textureId, finalSize, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE);
-        ImGui::SetCursorPos(ImGui::GetCursorScreenPos() + ImVec2(2, 2));
+        ImGui::Image(entry.textureId, finalSize, ImVec2(0, 0), ImVec2(1, 1));
     }
 
     // Render label
     ImGui::SameLine();
     if (selected) {
-        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32_GOLD);
+        ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 215, 0, 255));
         ImGui::Text("%s", label ? label : meta.displayName.c_str());
         ImGui::PopStyleColor();
     } else {
@@ -671,7 +674,7 @@ void IconManager::DrawIconWithLabel(IconName name, IconCategory category, const 
 bool IconManager::IconTreeNode(const char* id, ImGuiTreeNodeFlags flags, IconName icon,
     const char* label) {
     // Use registry to get metadata
-    const IconMetadata& meta = (*IconRegistry::getRegistry())[icon];
+    const IconMetadata& meta = IconRegistry::getRegistry()[icon];
 
     // If icon is not loaded, try to load it
     if (!IsIconLoaded(icon, IconCategory::General)) {
@@ -684,7 +687,7 @@ bool IconManager::IconTreeNode(const char* id, ImGuiTreeNodeFlags flags, IconNam
     ImGui::PushID(static_cast<int>(icon));
 
     // Build tree node flags
-    ImGuiTreeNodeNodeFlags nodeFlags = flags;
+    ImGuiTreeNodeFlags nodeFlags = flags;
     if (!entry.loaded) {
         nodeFlags |= ImGuiTreeNodeFlags_NoTreePushOnOpen;
     }
@@ -697,10 +700,12 @@ bool IconManager::IconTreeNode(const char* id, ImGuiTreeNodeFlags flags, IconNam
     // Render icon inside tree node if loaded
     if (entry.loaded && entry.textureId) {
         ImGui::SameLine();
-        ImGui::Image(entry.textureId, ImVec2(16, 16), ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE);
+        ImGui::Image(entry.textureId, ImVec2(16, 16), ImVec2(0, 0), ImVec2(1, 1));
     } else {
         // Draw placeholder
-        ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMin() + ImVec2(16, 16), IM_COL32_DARK_GRAY);
+        const ImVec2 itemMin = ImGui::GetItemRectMin();
+        ImGui::GetWindowDrawList()->AddRectFilled(itemMin,
+            ImVec2(itemMin.x + 16.0f, itemMin.y + 16.0f), IM_COL32(82, 82, 82, 255));
     }
 
     ImGui::PopID();
@@ -709,7 +714,7 @@ bool IconManager::IconTreeNode(const char* id, ImGuiTreeNodeFlags flags, IconNam
 
 bool IconManager::IconSmallButton(IconName name, IconCategory category) {
     // Use registry to get display name
-    const IconMetadata& meta = (*IconRegistry::getRegistry())[name];
+    const IconMetadata& meta = IconRegistry::getRegistry()[name];
 
     // If icon is not loaded, try to load it
     if (!IsIconLoaded(name, category)) {
@@ -730,7 +735,8 @@ bool IconManager::IconSmallButton(IconName name, IconCategory category) {
 
     // Render the actual texture as a small button
     ImGui::PushID(static_cast<int>(name));
-    bool clicked = ImGui::ImageButton("", entry.textureId, ImVec2(16, 16), ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, 0);
+    bool clicked = ImGui::ImageButton("", entry.textureId, ImVec2(16, 16), ImVec2(0, 0), ImVec2(1, 1),
+        ImVec4(0.0f, 0.0f, 0.0f, 0.0f), ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
     ImGui::PopID();
     if (clicked && ImGui::IsItemHovered()) {
         ImGui::SetTooltip("%s", meta.displayName.c_str());
@@ -740,7 +746,7 @@ bool IconManager::IconSmallButton(IconName name, IconCategory category) {
 
 std::string IconManager::GetIconPath(IconName name, IconCategory category) const {
     // Use registry to get asset filename
-    const IconMetadata& meta = (*IconRegistry::getRegistry())[name];
+    const IconMetadata& meta = IconRegistry::getRegistry()[name];
     if (!meta.assetFilename.empty()) {
         return m_basePath + "/" + IconCategoryToDir(category) + "/" + meta.assetFilename + ".png";
     }
