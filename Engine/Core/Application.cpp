@@ -865,7 +865,7 @@ void DrawSceneObject(const GameObject& object, bool selected, bool wireframe) {
 }
 
 Application::Application() {
-    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(1280, 720, "GameEngine Editor");
     SetTargetFPS(60);
 

@@ -53,7 +53,7 @@ void RunLauncher(const std::filesystem::path& root, const std::filesystem::path&
     std::string preferencesError;
     EditorUI::LoadPreferences(preferences, preferencesError);
 
-    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(960, 600, "Custom 3D Game Engine");
     SetWindowMinSize(760, 480);
     SetExitKey(KEY_NULL);
