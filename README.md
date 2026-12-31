@@ -47,11 +47,15 @@ cmake -S . -B build -G Ninja -DCMAKE_MAKE_PROGRAM='C:/msys64/mingw64/bin/ninja.e
 cmake --build build --config Release --parallel 4
 ```
 
-**3. Run** from the repository root:
+**3. Run** the launcher (or double-click it in Explorer):
 
 ```powershell
-.\Builds\GameEngine.exe
+.\Builds\GameEngineLauncher.exe
 ```
+
+The launcher creates scenes, lists recent ones and opens the editor. `Builds\GameEngine.exe` still
+starts the editor directly when run from the repository root, and accepts a scene file path as its
+first argument.
 
 **4. Test** (optional):
 

@@ -928,7 +928,7 @@ Application::~Application() {
     CloseWindow();
 }
 
-void Application::Run() {
+void Application::Run(const std::string& startupScene) {
     // --- Editor frame state ------------------------------------------------
     // Most editor-only state remains local to Run so its lifetime and frame
     // ownership are clear. Scene data remains in m_scene.
@@ -1362,6 +1362,8 @@ void Application::Run() {
             }
         }
     };
+
+    if (!startupScene.empty()) openScene(startupScene);
 
     while (!WindowShouldClose() && !exitRequested) {
         // --- Per-frame runtime update --------------------------------------

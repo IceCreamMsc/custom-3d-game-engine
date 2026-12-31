@@ -29,7 +29,7 @@ public:
     ///
     /// The frame loop owns viewport rendering, editor panels, play mode, and
     /// scene/script UI actions. This method does not return until shutdown.
-    void Run();
+    void Run(const std::string& startupScene = {});
 
 private:
     void DrawFrame();

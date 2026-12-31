@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
-project(GameEngine VERSION 0.1.0 LANGUAGES C CXX)
+project(GameEngine VERSION 1.0.0 LANGUAGES C CXX)
+
+if(WIN32)
+    enable_language(RC)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -101,7 +105,46 @@ endif()
 if(MSVC)
     target_compile_options(GameEngine PRIVATE /W4 /permissive-)
 else()
-    target_compile_options(GameEngine PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(GameEngine PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)
+endif()
+
+if(WIN32)
+    add_executable(GameEngineLauncher WIN32
+        Source/Launcher/main.cpp
+        Source/Launcher/LauncherApp.cpp
+        Source/Launcher/LauncherModel.cpp
+        Source/Launcher/LauncherPlatform.cpp
+        Source/Launcher/app.rc
+        Engine/Scene/Scene.cpp
+        Engine/Serialization/SceneSerializer.cpp
+        Engine/EditorUI/EditorPreferences.cpp
+        Engine/EditorUI/EditorTheme.cpp
+    )
+    target_include_directories(GameEngineLauncher PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${raylib_SOURCE_DIR}/src
+        ${rlimgui_SOURCE_DIR}
+        ${imgui_SOURCE_DIR}
+        ${nlohmann_json_SOURCE_DIR}/include
+    )
+    target_compile_definitions(GameEngineLauncher PRIVATE GAME_ENGINE_VERSION="${PROJECT_VERSION}")
+    target_link_libraries(GameEngineLauncher PRIVATE raylib rlimgui imgui nlohmann_json::nlohmann_json)
+    add_dependencies(GameEngineLauncher GameEngine)
+    target_sources(GameEngine PRIVATE Source/Launcher/app.rc)
+    if(MINGW)
+        target_link_options(GameEngineLauncher PRIVATE -static)
+    endif()
+    if(MSVC)
+        target_compile_options(GameEngineLauncher PRIVATE /W4 /permissive-)
+        target_link_options(GameEngineLauncher PRIVATE /ENTRY:mainCRTStartup)
+    else()
+        target_compile_options(GameEngineLauncher PRIVATE
+            $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wpedantic>)
+    endif()
+    set_target_properties(GameEngineLauncher PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Builds"
+    )
 endif()
 
 include(CTest)
@@ -120,6 +163,19 @@ if(BUILD_TESTING)
     )
     target_link_libraries(SceneSerializerTests PRIVATE lua)
     add_test(NAME SceneSerializerTests COMMAND SceneSerializerTests)
+
+    add_executable(LauncherModelTests
+        Tests/LauncherModelTests.cpp
+        Source/Launcher/LauncherModel.cpp
+        Engine/Scene/Scene.cpp
+        Engine/Serialization/SceneSerializer.cpp
+    )
+    target_include_directories(LauncherModelTests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${raylib_SOURCE_DIR}/src
+        ${nlohmann_json_SOURCE_DIR}/include
+    )
+    add_test(NAME LauncherModelTests COMMAND LauncherModelTests)
 
     add_executable(GizmoMathTests
         Tests/GizmoMathTests.cpp
