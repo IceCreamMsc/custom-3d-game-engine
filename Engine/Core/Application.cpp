@@ -621,11 +621,10 @@ void DrawLuaAutoComplete(const LuaAutoComplete& state, TextEditor& widget, ImVec
     // Calculate position below the current cursor line
     const TextEditor::Coordinates cursor = widget.GetCursorPosition();
     const std::string& lineText = widget.GetCurrentLineText();
-    float fontSize = widget.GetFontSize();
-    float lineHeight = widget.GetLineSpacing(); // includes line spacing
 
-    // Calculate Y position: line index * line height - scroll offset
-    // We use the cursor line as the base, positioned just below it
+    // Calculate Y position: line index * line height
+    // Use ImGui's text line height (TextEditor's mLineSpacing is private)
+    float lineHeight = ImGui::GetTextLineHeightWithSpacing();
     float cursorY = cursor.mLine * lineHeight;
 
     // Position: x = areaMin.x + 12 (inside the editor), y = below the current line
