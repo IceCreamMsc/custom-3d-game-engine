@@ -613,11 +613,24 @@ bool HandleLuaAutoCompleteKeys(LuaAutoComplete& state, TextEditor& widget) {
     return false;
 }
 
-/// Draws the suggestion list over the bottom-left of the editor area. Call after Render().
-void DrawLuaAutoComplete(const LuaAutoComplete& state, ImVec2 areaMin, ImVec2 areaMax) {
+/// Draws the suggestion list below the current cursor line in the editor.
+/// Call after Render(). The position is calculated from the widget's cursor.
+void DrawLuaAutoComplete(const LuaAutoComplete& state, TextEditor& widget, ImVec2 areaMin, ImVec2 areaMax) {
     if (!state.active || state.items.empty()) return;
-    ImGui::SetNextWindowPos(
-        ImVec2(areaMin.x + 12.0f, areaMax.y - 12.0f), ImGuiCond_Always, ImVec2(0.0f, 1.0f));
+
+    // Calculate position below the current cursor line
+    const TextEditor::Coordinates cursor = widget.GetCursorPosition();
+    const std::string& lineText = widget.GetCurrentLineText();
+    float fontSize = widget.GetFontSize();
+    float lineHeight = widget.GetLineSpacing(); // includes line spacing
+
+    // Calculate Y position: line index * line height - scroll offset
+    // We use the cursor line as the base, positioned just below it
+    float cursorY = cursor.mLine * lineHeight;
+
+    // Position: x = areaMin.x + 12 (inside the editor), y = below the current line
+    ImVec2 tooltipPos(areaMin.x + 12.0f, cursorY + lineHeight + 6.0f);
+    ImGui::SetNextWindowPos(tooltipPos, ImGuiCond_Always, ImVec2(0.0f, 0.0f));
     ImGui::BeginTooltip();
     for (int i = 0; i < static_cast<int>(state.items.size()); ++i) {
         ImGui::Selectable(state.items[static_cast<std::size_t>(i)].c_str(), i == state.selected);
@@ -1865,7 +1878,7 @@ void Application::Run(const std::string& startupScene) {
                 const ImVec2 autoAreaMin = ImGui::GetItemRectMin();
                 const ImVec2 autoAreaMax = ImGui::GetItemRectMax();
                 if (m_codeFont != nullptr) ImGui::PopFont();
-                DrawLuaAutoComplete(luaAutoComplete, autoAreaMin, autoAreaMax);
+                DrawLuaAutoComplete(luaAutoComplete, autoWidget, autoAreaMin, autoAreaMax);
                 if (showCompletions ||
                     (ImGui::GetIO().KeyCtrl &&
                      ImGui::IsKeyPressed(ImGuiKey_Space))) {
@@ -2919,7 +2932,7 @@ void Application::Run(const std::string& startupScene) {
                 const ImVec2 autoAreaMin = ImGui::GetItemRectMin();
                 const ImVec2 autoAreaMax = ImGui::GetItemRectMax();
                 if (m_codeFont != nullptr) ImGui::PopFont();
-                DrawLuaAutoComplete(luaAutoComplete, autoAreaMin, autoAreaMax);
+                DrawLuaAutoComplete(luaAutoComplete, autoWidget, autoAreaMin, autoAreaMax);
 
                 if (showCompletions ||
                     (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Space))) {
