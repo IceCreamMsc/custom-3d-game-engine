@@ -1865,8 +1865,8 @@ void Application::Run(const std::string& startupScene) {
                 if (m_codeFont != nullptr) {
                     ImGui::PushFont(m_codeFont, luaEditorFontSize);
                 }
+                TextEditor& autoWidget = document->editor->Widget();
                 {
-                    TextEditor& autoWidget = document->editor->Widget();
                     UpdateLuaAutoComplete(luaAutoComplete, autoWidget,
                         ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows));
                     const bool autoUsedKey = HandleLuaAutoCompleteKeys(luaAutoComplete, autoWidget);
@@ -2919,8 +2919,8 @@ void Application::Run(const std::string& startupScene) {
                     ImGui::GetContentRegionAvail().x - apiWidth - (showApiReference ? 5.0f : 0.0f));
                 ImGui::BeginChild("LuaEditorMain", ImVec2(editorWidth, -1.0f), true);
                 if (m_codeFont != nullptr) ImGui::PushFont(m_codeFont);
+                TextEditor& autoWidget = document->editor->Widget();
                 {
-                    TextEditor& autoWidget = document->editor->Widget();
                     UpdateLuaAutoComplete(luaAutoComplete, autoWidget,
                         ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows));
                     const bool autoUsedKey = HandleLuaAutoCompleteKeys(luaAutoComplete, autoWidget);
