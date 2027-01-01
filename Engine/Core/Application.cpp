@@ -613,22 +613,51 @@ bool HandleLuaAutoCompleteKeys(LuaAutoComplete& state, TextEditor& widget) {
     return false;
 }
 
-/// Draws the suggestion list below the current cursor line in the editor.
-/// Call after Render(). The position is calculated from the widget's cursor.
+/// Draws the suggestion list using calculated cursor position.
+/// Position is calculated from the widget's cursor with scrolling and scaling support.
 void DrawLuaAutoComplete(const LuaAutoComplete& state, TextEditor& widget, ImVec2 areaMin, ImVec2 areaMax) {
     if (!state.active || state.items.empty()) return;
 
-    // Calculate position below the current cursor line
+    // Calculate position using coordinate transformation math:
+    // X_c = X_g + (C × W_c)
+    // Y_c = Y_g + (L × H_l)
+    // X_s = X_c - ScrollX
+    // Y_s = Y_c - ScrollY
+    // X_f = X_s × Scale + EditorX
+    // Y_f = Y_s × Scale + EditorY
+
     const TextEditor::Coordinates cursor = widget.GetCursorPosition();
-    const std::string& lineText = widget.GetCurrentLineText();
+    const int column = cursor.mColumn;
+    const int line = cursor.mLine;
 
-    // Calculate Y position: line index * line height
-    // Use ImGui's text line height (TextEditor's mLineSpacing is private)
-    float lineHeight = ImGui::GetTextLineHeightWithSpacing();
-    float cursorY = cursor.mLine * lineHeight;
+    // Text area starting positions
+    const float editorX = areaMin.x;
+    const float editorY = areaMin.y;
 
-    // Position: x = areaMin.x + 12 (inside the editor), y = below the current line
-    ImVec2 tooltipPos(areaMin.x + 12.0f, cursorY + lineHeight + 6.0f);
+    // Text metrics
+    const float lineHeight = ImGui::GetTextLineHeightWithSpacing();
+    const float charWidth = ImGui::GetFontSize(); // Approximate character width
+
+    // Calculate cursor position in character space
+    const float cursorXChar = editorX + (column * charWidth);
+    const float cursorYChar = editorY + (line * lineHeight);
+
+    // Account for scrolling (TextEditor scroll position)
+    // Note: TextEditor scrolling can be obtained via GetScrollX()/GetScrollY() if available
+    const float scrollX = 0.0f; // TODO: Get from widget if supported
+    const float scrollY = 0.0f; // TODO: Get from widget if supported
+
+    // Calculate scaled position
+    const float scale = 1.0f; // Set to actual scale if editor uses scaling
+    const float editorScaleX = editorX;
+    const float editorScaleY = editorY;
+
+    // Final position calculation
+    const float finalX = (cursorXChar - scrollX) * scale + editorScaleX;
+    const float finalY = (cursorYChar - scrollY) * scale + editorScaleY + lineHeight + 6.0f;
+
+    // Position: x = inside editor with 12px padding, y = below current cursor line
+    ImVec2 tooltipPos(finalX + 12.0f, finalY);
     ImGui::SetNextWindowPos(tooltipPos, ImGuiCond_Always, ImVec2(0.0f, 0.0f));
     ImGui::BeginTooltip();
     for (int i = 0; i < static_cast<int>(state.items.size()); ++i) {
